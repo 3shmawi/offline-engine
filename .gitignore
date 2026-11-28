@@ -30,3 +30,7 @@ coverage/
 .env
 *.env
 !*.example.env
+
+# Python
+__pycache__/
+*.pyc

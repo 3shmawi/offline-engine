@@ -4,7 +4,9 @@ Read this file before changing anything. The architecture of record is `docs/ass
 
 ## Current stage
 
-**Evaluation done. Stage 1 (connectivity spike) is not started and needs explicit approval from the owner.** Do not write engine code before that approval.
+**Stage 1 (connectivity spike) — approved by the owner on 2026-11-28, in progress on `stage/1-connectivity-spike`.**
+- Spike apps live in `spikes/`. Field procedure: `docs/testing.md`.
+- No engine code (rooms, protocol core, voice, SDK) until gates G1/G2 pass and the owner approves Stage 2.
 
 ## Non-negotiable rules
 
@@ -21,7 +23,7 @@ Read this file before changing anything. The architecture of record is `docs/ass
 4. **Keep it small.** No mesh, store-and-forward, cellular relay, Wi-Fi Aware, WebRTC or extra transports unless a gate result requires them and the owner approves. Add no abstraction before a second implementation exists. The one exception is the `Link` transport interface.
 5. **The data plane stays native.** Audio frames and packets never pass through Dart.
 6. **Don't touch other repositories.** In particular, `flutter-project-kit` is read-only. Put proposals in `docs/kit-proposals.md`.
-7. **Licences.** Allowed: MIT, BSD, Apache-2.0, ISC, zlib, public domain. Ask before anything else. The Kit's own licence forbids republishing it, so copy only small generic config from it, never whole scripts or workflows.
+7. **Licences.** Allowed: MIT, BSD, Apache-2.0, ISC, zlib, public domain. Ask before anything else. Exception approved by the owner: JUnit (EPL-1.0) for tests only, never shipped. The Kit's own licence forbids republishing it, so copy only small generic config from it, never whole scripts or workflows.
 8. **Security.** No secrets in the repository. No PII or audio content in logs. Pin actions to commit SHAs.
 9. **Docs in the same change.** A new decision gets an ADR. A new setup step updates the docs in the same commit or PR.
 

@@ -1,0 +1,33 @@
+# Dependencies and toolchain
+
+Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.0, ISC, zlib, public domain (see CLAUDE.md).
+
+## Stage 1 spikes
+
+| Component | Version | Licence | Used for | Notes |
+|---|---|---|---|---|
+| Android Gradle Plugin | 8.13.0 | Apache-2.0 | Android build | from Google Maven |
+| Kotlin Android plugin | 2.2.21 | Apache-2.0 | Android build | |
+| Gradle (wrapper) | 8.14.3 | Apache-2.0 | Android build | `gradlew` committed |
+| Android SDK platform | 36 (compile/target), min 29 | Android SDK licence | Android build | min 29 = L2CAP CoC API (`createInsecureL2capChannel`) |
+| androidx.core:core-ktx | 1.17.0 | Apache-2.0 | FileProvider for log sharing | only runtime dependency |
+| junit | 4.13.2 | EPL-1.0 | **tests only** | not shipped. Approved by the owner on 2026-11-28 as a test-only exception (see CLAUDE.md rule 7) |
+| org.json:json | 20250517 | Public domain ("JSON License" removed in 2023 releases) | **tests only** (reads test vectors) | not shipped |
+| Swift toolchain | 6.2.1 (CI uses the runner's Xcode) | Apache-2.0 | iOS core tests | SpikeCore builds on Linux as well |
+| XcodeGen | latest from Homebrew | MIT | generates the iOS project | not pinned yet — pin before Stage 2 |
+| Apple frameworks: CoreBluetooth, Network, NetworkExtension, AVFoundation, SwiftUI | iOS 16+ SDK | Apple SDK | iOS spike | `NEHotspotConfiguration` needs the Hotspot Configuration entitlement |
+| Python 3 + pytest | 3.x / 8.4.2 | PSF / MIT | log analysis and its tests | no runtime dependencies |
+| GitHub Actions | pinned to commit SHAs (same pins as `flutter-project-kit` at `d78e6ac`) | MIT | CI | checkout v7.0.1, setup-java v6.1.0, upload-artifact v7.0.2 |
+| gitleaks (Docker) | v8.30.1 | MIT | CI secrets scan | |
+
+## Platform APIs used, and the docs to check
+
+| API | Where | Check before Stage 2 |
+|---|---|---|
+| `BluetoothAdapter.listenUsingInsecureL2capChannel`, `BluetoothDevice.createInsecureL2capChannel` | Android BLE | max simultaneous L2CAP channels per device; behaviour on Samsung and Xiaomi |
+| `CBPeripheralManager.publishL2CAPChannel(withEncryption:)`, `CBPeripheral.openL2CAPChannel` | iOS BLE | background behaviour; how many channels iOS allows |
+| `WifiManager.startLocalOnlyHotspot` | Android Wi-Fi host | maximum clients per device; SSID/passphrase change on every start |
+| `WifiNetworkSpecifier` + `ConnectivityManager.requestNetwork` | Android Wi-Fi member | user approval dialog each time |
+| `NEHotspotConfigurationManager.apply` | iOS Wi-Fi member | prompt behaviour; staying associated while locked with no internet |
+| `AVAudioSession` `.playAndRecord` / `.voiceChat` / `.allowBluetoothHFP` | iOS audio load | the iOS 26 SDK renamed `.allowBluetooth` to `.allowBluetoothHFP` (same option, available back to iOS 8) |
+| `AudioManager.setCommunicationDevice` | Android audio load | API 31+; API 29–30 falls back to `startBluetoothSco` |
