@@ -39,7 +39,7 @@ class SpikeService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "oe-spike:session")
             .apply { acquire(6 * 60 * 60 * 1000L) }
-        val session = Session(applicationContext, config)
+        val session = Session(applicationContext, config, onFinished = { stop(applicationContext) })
         current = session
         try {
             session.start()
@@ -66,7 +66,10 @@ class SpikeService : Service() {
     }
 
     private fun stopSession() {
-        current?.stop()
+        current?.let { s ->
+            s.stop()
+            lastResult = s.result
+        }
         current = null
         wakeLock?.let { if (it.isHeld) it.release() }
         wakeLock = null
@@ -86,10 +89,13 @@ class SpikeService : Service() {
         @Volatile var current: Session? = null
             private set
         @Volatile var lastError: String? = null
+        /** Verdict of the last finished quick test (kept after the session stops). */
+        @Volatile var lastResult: String? = null
         @Volatile private var pendingConfig: SpikeConfig? = null
 
         fun start(context: Context, config: SpikeConfig) {
             lastError = null
+            lastResult = null
             pendingConfig = config
             context.startForegroundService(Intent(context, SpikeService::class.java))
         }

@@ -21,6 +21,8 @@ struct SpikeConfig {
     var audioSession = true
     /// Optional manual Wi-Fi credentials: "ssid\npassphrase\nhostIp".
     var manualWifi = ""
+    /// Stop automatically after this many seconds (0 = run until Stop).
+    var durationS = 0
 }
 
 enum Uuids {

@@ -14,6 +14,10 @@ data class SpikeConfig(
     val headsetLoad: Boolean = false,
     /** Optional manual Wi-Fi credentials for members: "ssid\npassphrase\nhostIp[\nwpa2|wpa3]". */
     val manualWifi: String = "",
+    /** Stop automatically after this many seconds (0 = run until Stop). */
+    val durationS: Int = 0,
+    /** Quick test: show a PASS/FAIL verdict when the run ends. */
+    val quick: Boolean = false,
 )
 
 object Uuids {

@@ -46,6 +46,20 @@ class MainActivity : Activity() {
         }
         fun title(text: String) = TextView(this).apply { this.text = text; setTypeface(null, Typeface.BOLD); setPadding(0, pad / 2, 0, 0) }
 
+        root.addView(TextView(this).apply {
+            text = "Quick test (3 min): tap one here, and the SAME test on the iPhone. Android hosts, iPhone joins. " +
+                "Keep the phones about 1 m apart. Result shows here when done."
+            setPadding(0, 0, 0, pad / 2)
+        })
+        root.addView(Button(this).apply {
+            text = "Quick test: Bluetooth"
+            setOnClickListener { startQuick(TransportKind.BLE) }
+        })
+        root.addView(Button(this).apply {
+            text = "Quick test: Wi-Fi hotspot"
+            setOnClickListener { startQuick(TransportKind.WIFI) }
+        })
+        root.addView(title("Advanced"))
         root.addView(title("Transport"))
         val transports = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
         transportBle = RadioButton(this).apply { text = "BLE L2CAP"; id = View.generateViewId() }
@@ -100,6 +114,7 @@ class MainActivity : Activity() {
             val s = SpikeService.current
             status.text = when {
                 SpikeService.lastError != null -> "ERROR: ${SpikeService.lastError}\n\n${s?.lastLine ?: ""}"
+                s == null && SpikeService.lastResult != null -> "Quick test finished\n\n${SpikeService.lastResult}"
                 s == null -> "Not running."
                 else -> s.lastLine
             }
@@ -122,10 +137,29 @@ class MainActivity : Activity() {
         return p.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
     }
 
+    private var pendingQuick: TransportKind? = null
+
+    /** Quick test: Android always hosts, 3 minutes, default traffic, verdict at the end. */
+    private fun startQuick(transport: TransportKind) {
+        pendingQuick = transport
+        startSession()
+    }
+
     private fun startSession() {
         val missing = requiredPermissions()
         if (missing.isNotEmpty()) {
             requestPermissions(missing.toTypedArray(), 1)
+            return
+        }
+        pendingQuick?.let { transport ->
+            pendingQuick = null
+            SpikeService.start(this, SpikeConfig(
+                transport = transport,
+                role = Role.HOST,
+                label = label.text.toString().ifBlank { Build.MODEL },
+                durationS = QUICK_TEST_S,
+                quick = true,
+            ))
             return
         }
         val config = SpikeConfig(
@@ -173,5 +207,9 @@ class MainActivity : Activity() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         startActivity(Intent.createChooser(send, "Share ${sessions.size} sessions"))
+    }
+
+    companion object {
+        const val QUICK_TEST_S = 180
     }
 }

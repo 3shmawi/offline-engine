@@ -2,6 +2,25 @@
 
 This is the procedure for gates **G1** (cross-platform link) and **G2** (8-device group). Targets come from `docs/assessment.md` → POC Acceptance Criteria. Every run produces an evidence record (`evidence/README.md` template) and the exported log zips.
 
+## Quick test: 1 Android + 1 iPhone, about 10 minutes
+
+The fastest way to answer the first question: **can these two phones talk at all?**
+
+1. Install both apps (`spikes/README.md`). Open them once and allow every permission.
+2. Put the phones about 1 m apart, Bluetooth on.
+3. **Bluetooth:** tap **Quick test: Bluetooth** on the Android phone, then **Quick test: Bluetooth** on the iPhone.
+4. Wait 3 minutes. Both phones stop by themselves and show **✅ PASS** or **❌ FAIL** with the reasons. You may lock the phones during the test.
+5. **Wi-Fi:** tap **Quick test: Wi-Fi hotspot** on Android, wait about 5 s, then **Quick test: Wi-Fi (join Android hotspot)** on the iPhone. Approve the "Join network" prompt on the iPhone.
+6. Send a photo of both results, or tap **Share logs** on each phone and send the zips.
+
+The Android phone always hosts and the iPhone always joins: that is the setup the architecture prefers (assessment §4.5). The PASS rules are the Step 1 desk targets:
+- connected within 10 s
+- stays connected ≥ 95 % of the time
+- packet loss < 1 %
+- round trip p95 < 150 ms
+
+A quick-test PASS is **not** gate G1. G1 also needs the locked, 30-minute and headset runs in Step 2. It does show whether the cross-platform link works, in minutes.
+
 ## Before you start
 
 - Install the spike apps on every device (`spikes/README.md`). Grant every permission on first start.
