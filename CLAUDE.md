@@ -4,9 +4,11 @@ Read this file before changing anything. The architecture of record is `docs/ass
 
 ## Current stage
 
-**Stage 1 (connectivity spike) — approved by the owner on 2026-11-28, in progress on `stage/1-connectivity-spike`.**
-- Spike apps live in `spikes/`. Field procedure: `docs/testing.md`.
-- No engine code (rooms, protocol core, voice, SDK) until gates G1/G2 pass and the owner approves Stage 2.
+- **Stage 1 (connectivity spike): tools merged; device evidence pending.** Gates G1/G2 are open (`docs/stage-1-report.md`).
+- **Stage 2 (rooms, protocol, security): started 2026-11-28 on `stage/2-rooms-protocol`, by owner decision (ADR 0002).**
+  - Only transport-independent work until G1/G2 pass: spec, vectors, core state machines and loopback tests.
+  - The BLE vs Wi-Fi choice and the production transport adapters wait for evidence.
+  - Stage 2 cannot close (gate G3) before G1/G2 have passed.
 
 ## Non-negotiable rules
 
