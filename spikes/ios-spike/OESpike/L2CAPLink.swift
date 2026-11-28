@@ -72,7 +72,7 @@ final class L2CAPLink: NSObject, Link, StreamDelegate {
 
     /// Runs on the link thread.
     private func flush() {
-        let out = channel.outputStream
+        let out: OutputStream = channel.outputStream // IUO in the SDK; non-nil once open
         while out.hasSpaceAvailable {
             lock.lock()
             if outBuffer.isEmpty { lock.unlock(); return }
@@ -104,7 +104,7 @@ final class L2CAPLink: NSObject, Link, StreamDelegate {
     }
 
     private func readAvailable() {
-        let input = channel.inputStream
+        let input: InputStream = channel.inputStream
         var buf = [UInt8](repeating: 0, count: 4096)
         while input.hasBytesAvailable {
             let n = input.read(&buf, maxLength: buf.count)
