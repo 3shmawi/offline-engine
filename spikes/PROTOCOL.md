@@ -47,8 +47,12 @@ Extra trailing bytes are ignored.
 | Member | DATA with any other origin | Forwarded traffic: count it only |
 | Anyone | ECHO with origin = self | RTT = now − sentMicros |
 
+- **HELLO and host identity:**
+  - On BLE, both sides send HELLO as soon as the L2CAP channel opens.
+  - On UDP, the member sends HELLO once a second until the host answers, and again whenever the host has been quiet for 3 s.
+  - The host answers every HELLO with its own HELLO. The member records its origin as the host ID; that is how it knows which DATA to echo.
 - The host also sends its own DATA to every member when the host's "send" switch is on.
-- Members send HELLO once a second until they receive any packet from the host (UDP only; BLE links are known on connect).
+- UDP has no connection, so the host drops a member after 5 s without packets.
 
 This reproduces the load of the planned SFU-style voice forwarding: host egress = senders × (members − 1) streams.
 
@@ -58,7 +62,7 @@ This reproduces the load of the planned SFU-style voice forwarding: host egress 
 |---|---|---|---|
 | Service | `6f450001-8e2a-4b1c-9d6e-0a1b2c3d4e5f` | advertised | — |
 | PSM characteristic | `6f450002-8e2a-4b1c-9d6e-0a1b2c3d4e5f` | read | u16 big-endian L2CAP PSM |
-| Wi-Fi credentials characteristic | `6f450003-8e2a-4b1c-9d6e-0a1b2c3d4e5f` | read | UTF-8 `ssid\npassphrase\nhostIPv4` (empty when the host has no hotspot) |
+| Wi-Fi credentials characteristic | `6f450003-8e2a-4b1c-9d6e-0a1b2c3d4e5f` | read | UTF-8 `ssid\npassphrase\nhostIPv4\nsecurity` (`wpa2` or `wpa3`; empty when the host has no hotspot) |
 | Host info characteristic | `6f450004-8e2a-4b1c-9d6e-0a1b2c3d4e5f` | read | UTF-8 `nodeIdHex\nplatform\nname` |
 
 L2CAP channels are opened **without encryption**: Android `createInsecureL2capChannel` / `listenUsingInsecureL2capChannel`, iOS `publishL2CAPChannel(withEncryption: false)`. This avoids OS pairing prompts. The engine adds app-layer encryption in Stage 2.

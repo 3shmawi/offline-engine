@@ -4,7 +4,9 @@ Read this file before changing anything. The architecture of record is `docs/ass
 
 ## Current stage
 
-**Evaluation done. Stage 1 (connectivity spike) is not started and needs explicit approval from the owner.** Do not write engine code before that approval.
+**Stage 1 (connectivity spike) — approved by the owner on 2026-11-28, in progress on `stage/1-connectivity-spike`.**
+- Spike apps live in `spikes/`. Field procedure: `docs/testing.md`.
+- No engine code (rooms, protocol core, voice, SDK) until gates G1/G2 pass and the owner approves Stage 2.
 
 ## Non-negotiable rules
 

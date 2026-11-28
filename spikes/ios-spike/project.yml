@@ -1,0 +1,39 @@
+# XcodeGen spec: `brew install xcodegen && xcodegen` generates OESpike.xcodeproj.
+name: OESpike
+options:
+  bundleIdPrefix: dev.offlineengine
+  deploymentTarget:
+    iOS: "16.0"
+packages:
+  SpikeCore:
+    path: SpikeCore
+targets:
+  OESpike:
+    type: application
+    platform: iOS
+    sources: [OESpike]
+    dependencies:
+      - package: SpikeCore
+    settings:
+      base:
+        # Change to an ID unique to your Apple team before running on a device.
+        PRODUCT_BUNDLE_IDENTIFIER: dev.offlineengine.spike
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: OESpike/OESpike.entitlements
+        GENERATE_INFOPLIST_FILE: NO
+    info:
+      path: OESpike/Info.plist
+      properties:
+        CFBundleDisplayName: OE Spike
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        NSBluetoothAlwaysUsageDescription: Connects to nearby test devices over Bluetooth to measure the link.
+        NSMicrophoneUsageDescription: Runs a call-style audio session to measure Bluetooth headset impact. Audio is discarded.
+        NSLocalNetworkUsageDescription: Exchanges test packets with the host phone over the local Wi-Fi hotspot.
+        UIBackgroundModes: [audio, bluetooth-central, bluetooth-peripheral]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
