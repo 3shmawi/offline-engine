@@ -64,10 +64,15 @@ jobs:
           xcodegen generate
       - name: Compile app for the simulator (no signing)
         run: |
+          set +e
           xcodebuild -project OESpike.xcodeproj -scheme OESpike \
             -destination 'generic/platform=iOS Simulator' \
-            CODE_SIGNING_ALLOWED=NO build | tail -n 50
-          exit "${PIPESTATUS[0]}"
+            CODE_SIGNING_ALLOWED=NO build > build.log 2>&1
+          status=$?
+          # Print every compiler diagnostic (the full log is thousands of lines).
+          grep -E "(error|warning): " build.log | sort -u
+          tail -n 5 build.log
+          exit $status
 
   harness:
     name: Analysis harness tests
