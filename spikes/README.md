@@ -6,7 +6,9 @@ Two small **native** test apps (no Flutter) that answer one question before any 
 
 They measure; they don't try to be the product.
 
-**Fastest start:** each app has **Quick test** buttons. Tap the same test on an Android phone (it hosts) and an iPhone (it joins). After 3 minutes both show PASS/FAIL. See `docs/testing.md` → Quick test. The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../docs/testing.md](../docs/testing.md).
+**Fastest start:** each app has **Quick test** buttons. Tap the same test on an Android phone (it hosts) and an iPhone (it joins). After 3 minutes both show PASS/FAIL. See `docs/testing.md` → Quick test.
+
+The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../docs/testing.md](../docs/testing.md).
 
 | | Android (`android-spike/`) | iPhone (`ios-spike/`) |
 |---|---|---|
