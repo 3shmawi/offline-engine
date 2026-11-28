@@ -11,7 +11,7 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | Gradle (wrapper) | 8.14.3 | Apache-2.0 | Android build | `gradlew` committed |
 | Android SDK platform | 36 (compile/target), min 29 | Android SDK licence | Android build | min 29 = L2CAP CoC API (`createInsecureL2capChannel`) |
 | androidx.core:core-ktx | 1.17.0 | Apache-2.0 | FileProvider for log sharing | only runtime dependency |
-| junit | 4.13.2 | EPL-1.0 | **tests only** | not shipped. EPL is outside the allowed list; acceptable for test-only use? **Owner to confirm**, or switch to kotlin.test |
+| junit | 4.13.2 | EPL-1.0 | **tests only** | not shipped. Approved by the owner on 2026-11-28 as a test-only exception (see CLAUDE.md rule 7) |
 | org.json:json | 20250517 | Public domain ("JSON License" removed in 2023 releases) | **tests only** (reads test vectors) | not shipped |
 | Swift toolchain | 6.2.1 (CI uses the runner's Xcode) | Apache-2.0 | iOS core tests | SpikeCore builds on Linux as well |
 | XcodeGen | latest from Homebrew | MIT | generates the iOS project | not pinned yet — pin before Stage 2 |
