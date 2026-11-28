@@ -5,9 +5,9 @@ import UIKit
 /// One test run: transport + probe node + timers + CSV logs. Mirrors the Android Session.
 final class Session {
     let config: SpikeConfig
-    let nodeId = UInt32.random(in: 1...UInt32.max)
+    let nodeId: UInt32
     let node: Node
-    private let metrics = Metrics()
+    private let metrics: Metrics
     private let logger: CsvLogger
     private var transport: Transport!
     private var audio: AudioLoad?
@@ -30,6 +30,11 @@ final class Session {
             .replacingOccurrences(of: "[^A-Za-z0-9._-]", with: "_", options: .regularExpression)
         let log = try CsvLogger(name: name, start: start)
         logger = log
+        // Locals: Swift forbids reading stored properties before all of them are set.
+        let nodeId = UInt32.random(in: 1...UInt32.max)
+        let metrics = Metrics()
+        self.nodeId = nodeId
+        self.metrics = metrics
         node = Node(nodeId: nodeId, role: config.role, metrics: metrics, clock: nowMicros,
                     events: { name, detail in log.event(name, detail) })
         node.packetSize = config.packetSize
@@ -159,5 +164,5 @@ final class AppStateTracker {
 
     var batteryPct: Int? { lock.lock(); defer { lock.unlock() }; return battery }
 
-    deinit { observers.forEach(NotificationCenter.default.removeObserver) }
+    deinit { observers.forEach { NotificationCenter.default.removeObserver($0) } }
 }
