@@ -9,13 +9,33 @@ final class SpikeModel: ObservableObject {
     @Published var shareURL: URL?
     private var session: Session?
 
+    static let quickTestS = 180
+
+    /// Quick test: the iPhone always joins (Android hosts), 3 minutes, verdict at the end.
+    func startQuick(_ transport: TransportKind) {
+        var c = SpikeConfig(label: config.label)
+        c.transport = transport
+        c.role = .member
+        c.durationS = Self.quickTestS
+        run(c)
+    }
+
     func start() {
+        run(config)
+    }
+
+    private func run(_ base: SpikeConfig) {
         stop()
-        var c = config
+        var c = base
         if c.transport == .wifi { c.role = .member } // iPhones can't host a hotspot
         do {
             let s = try Session(config: c)
             s.onStatus = { [weak self] text in self?.status = text }
+            s.onFinished = { [weak self] result in
+                guard let self else { return }
+                self.stop()
+                self.status = "Quick test finished\n\n" + result
+            }
             s.begin()
             session = s
             running = true
@@ -43,6 +63,16 @@ struct ContentView: View {
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    Text("Tap one test here and the SAME test on the Android phone. Android hosts, iPhone joins. Keep the phones about 1 m apart. Takes 3 minutes; the result appears below.")
+                        .font(.footnote)
+                    Button("Quick test: Bluetooth") { model.startQuick(.ble) }
+                        .buttonStyle(.borderedProminent)
+                    Button("Quick test: Wi-Fi (join Android hotspot)") { model.startQuick(.wifi) }
+                        .buttonStyle(.borderedProminent)
+                } header: {
+                    Text("Quick test")
+                }
                 Section("Transport and role") {
                     Picker("Transport", selection: $model.config.transport) {
                         ForEach(TransportKind.allCases) { Text($0.rawValue).tag($0) }

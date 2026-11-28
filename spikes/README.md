@@ -4,7 +4,11 @@ Two small **native** test apps (no Flutter) that answer one question before any 
 
 > Can Android and iPhone exchange voice-like traffic (70-byte packets, 50/s per sender, forwarded through a host) reliably enough, with the screen locked and a Bluetooth headset in a call?
 
-They measure; they don't try to be the product. The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../docs/testing.md](../docs/testing.md).
+They measure; they don't try to be the product.
+
+**Fastest start:** each app has **Quick test** buttons. Tap the same test on an Android phone (it hosts) and an iPhone (it joins). After 3 minutes both show PASS/FAIL. See `docs/testing.md` → Quick test.
+
+The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../docs/testing.md](../docs/testing.md).
 
 | | Android (`android-spike/`) | iPhone (`ios-spike/`) |
 |---|---|---|

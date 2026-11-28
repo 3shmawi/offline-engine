@@ -20,7 +20,12 @@ object AppVisibility {
 }
 
 /** One test run: transport + probe node + timers + CSV logs. */
-class Session(private val context: Context, val config: SpikeConfig) {
+class Session(
+    private val context: Context,
+    val config: SpikeConfig,
+    /** Called once when [SpikeConfig.durationS] has elapsed. */
+    private val onFinished: () -> Unit = {},
+) {
     private fun nowMicros() = SystemClock.elapsedRealtimeNanos() / 1_000
 
     val nodeId = SecureRandom().nextInt()
@@ -45,6 +50,13 @@ class Session(private val context: Context, val config: SpikeConfig) {
     private val headset = if (config.headsetLoad) HeadsetLoad(context, ::event) else null
     private var scheduler: ScheduledExecutorService? = null
     private var lastAppState = ""
+    private var elapsedS = 0
+    private var finished = false
+    val summary = QuickSummary()
+
+    /** Verdict text once a quick test has finished, else null. */
+    @Volatile var result: String? = null
+        private set
 
     @Volatile var lastLine: String = "starting"
         private set
@@ -76,6 +88,8 @@ class Session(private val context: Context, val config: SpikeConfig) {
             lastAppState = state
         }
         val snap = metrics.snapshot(nowMicros())
+        summary.add(snap, node.peerCount)
+        elapsedS++
         val battery = context.getSystemService(BatteryManager::class.java)
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         logger.metric(listOf(
@@ -93,6 +107,14 @@ class Session(private val context: Context, val config: SpikeConfig) {
             appendLine("rx %d B/s  tx %d B/s  rssi %s".format(snap.rxBytes, snap.txBytes, transport.rssi()?.toString() ?: "-"))
             headset?.let { appendLine("headset route: ${it.currentRoute()}") }
             append("logs: ${logDir.name}")
+            if (config.durationS > 0) append("\n\ntime left: ${(config.durationS - elapsedS).coerceAtLeast(0)} s")
+        }
+        if (config.durationS > 0 && elapsedS >= config.durationS && !finished) {
+            finished = true
+            val r = summary.result()
+            result = r.text()
+            event("quick_result", r.text().replace("\n", " | "))
+            onFinished()
         }
     }
 

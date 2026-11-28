@@ -19,6 +19,11 @@ final class Session {
     private let state = AppStateTracker()
     private var lastAppState = ""
     var onStatus: ((String) -> Void)?
+    /// Called on the main queue with the PASS/FAIL text when `durationS` has elapsed.
+    var onFinished: ((String) -> Void)?
+    private let summary = QuickSummary()
+    private var elapsedS = 0
+    private var finished = false
 
     init(config: SpikeConfig) throws {
         self.config = config
@@ -82,6 +87,8 @@ final class Session {
             lastAppState = appState
         }
         let snap = metrics.snapshot(nowMicros: nowMicros())
+        summary.add(snap, peers: node.peerCount)
+        elapsedS += 1
         let battery = state.batteryPct
         let rssi = transport.rssi
         func f(_ v: Double?) -> String { v.map { String(format: "%.2f", $0) } ?? "" }
@@ -101,8 +108,15 @@ final class Session {
         ]
         if audio != nil { lines.append("audio route: \(AudioLoad.currentRoute())") }
         lines.append("logs: \(logger.dir.lastPathComponent)")
+        if config.durationS > 0 { lines.append("\ntime left: \(max(0, config.durationS - elapsedS)) s") }
         let text = lines.joined(separator: "\n")
         DispatchQueue.main.async { self.onStatus?(text) }
+        if config.durationS > 0 && elapsedS >= config.durationS && !finished {
+            finished = true
+            let result = summary.result().text
+            logger.event("quick_result", result.replacingOccurrences(of: "\n", with: " | "))
+            DispatchQueue.main.async { self.onFinished?(result) }
+        }
     }
 
     func end() {
