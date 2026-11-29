@@ -51,3 +51,21 @@ def test_nonce_layout():
 def test_ack_limit():
     with pytest.raises(ValueError):
         oe2.ack([(1, i) for i in range(33)])
+
+
+CONTROL = json.loads((VEC / "control.json").read_text())
+
+
+@pytest.mark.parametrize("m", CONTROL["messages"], ids=lambda m: m["name"])
+def test_control_vectors_decode(m):
+    assert oe2.decode_control(bytes.fromhex(m["hex"])) == {"type": m["type"], "fields": m["fields"]}
+
+
+@pytest.mark.parametrize("m", CONTROL["malformed"], ids=lambda m: m["name"])
+def test_malformed_control_raises(m):
+    with pytest.raises(oe2.Malformed):
+        oe2.decode_control(bytes.fromhex(m["hex"]))
+
+
+def test_unknown_control_type_is_ignored():
+    assert oe2.decode_control(bytes.fromhex(CONTROL["unknownType"]["hex"])) is None

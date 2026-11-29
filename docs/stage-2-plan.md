@@ -8,11 +8,11 @@
 
 | # | Step | Depends on | Status |
 |---|---|---|---|
-| 2.1 | Wire protocol spec v2, draft 0.1 (`docs/wire-protocol.md`) | — | **done**, in review |
-| 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (15 tests) |
+| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.2** (control ordering, duplicates, flow control, join retries) |
+| 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (31 tests; keys, frames, control messages, replay window) |
 | 2.3 | Shared-core technology (ADR 0003: KMP) | owner confirmation | **done**: accepted 2026-11-29 |
 | 2.4 | Core part 1: frame codec, key schedule, AEAD, replay window; passes `spec/vectors` on JVM | 2.3 | **done**: 10 tests incl. RFC 5869/8439 vectors |
-| 2.5 | Core part 2: reliability (ACK/retransmit), control messages, join | 2.4 | — |
+| 2.5 | Core part 2: reliability (ACK/retransmit), control messages, join | 2.4 | **done**: control codec, RetransmitQueue (64-frame window), AckBatcher, InOrderBuffer, Receiver pipeline, JoinClient/JoinServer; 38 core tests |
 | 2.6 | Core part 3: room and roster state machine, host succession; loopback and impairment simulator (loss, jitter, reorder) with 8 simulated members | 2.5 | — |
 | 2.7 | iOS build of the core (XCFramework) + Swift CryptoKit provider pass the same vectors in CI (macOS) | 2.4 | — |
 | 2.8 | Transport choice ADR from Stage 1 evidence | **G1/G2 evidence** | blocked on device tests |

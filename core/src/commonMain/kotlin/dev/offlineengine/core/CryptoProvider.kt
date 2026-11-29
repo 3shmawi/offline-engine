@@ -15,4 +15,7 @@ public interface CryptoProvider {
 
     /** Decrypts ciphertext ‖ tag. Returns null when authentication fails. */
     public fun chachaOpen(key: ByteArray, nonce: ByteArray, sealed: ByteArray, aad: ByteArray): ByteArray?
+
+    /** [size] bytes from a cryptographically secure random source. */
+    public fun randomBytes(size: Int): ByteArray
 }

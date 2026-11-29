@@ -1,6 +1,7 @@
 package dev.offlineengine.core
 
 import java.security.GeneralSecurityException
+import java.security.SecureRandom
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.Mac
@@ -41,6 +42,10 @@ public object JvmCrypto : CryptoProvider {
         } catch (e: GeneralSecurityException) {
             null
         }
+
+    private val random = SecureRandom()
+
+    override fun randomBytes(size: Int): ByteArray = ByteArray(size).also(random::nextBytes)
 
     private fun cipher(mode: Int, key: ByteArray, nonce: ByteArray): Cipher =
         Cipher.getInstance(chachaName).apply {

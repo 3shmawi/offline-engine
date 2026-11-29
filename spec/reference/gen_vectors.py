@@ -35,9 +35,9 @@ write("keys", {
 
 nonce16 = bytes(range(0xA0, 0xB0))
 frames = [
-    ("join_req", oe2.Frame(1, keys.room_tag, oe2.UNASSIGNED, 0, oe2.CH_CONTROL, 0x0BADF00D,
+    ("join_req", oe2.Frame(0, keys.room_tag, oe2.UNASSIGNED, 0, oe2.CH_CONTROL, 0x0BADF00D,
                            oe2.join_req(nonce16, "Rider 3", 1)), True),
-    ("join_ack", oe2.Frame(1, keys.room_tag, 1, 0, oe2.CH_CONTROL, 12,
+    ("join_ack", oe2.Frame(0, keys.room_tag, 1, 0, oe2.CH_CONTROL, 12,
                            oe2.join_ack(nonce16, 3, 1, 123456789, roster)), True),
     ("roster", oe2.Frame(1, keys.room_tag, 1, 0, oe2.CH_CONTROL, 13, oe2.roster_msg(4, roster)), False),
     ("ping", oe2.Frame(0, keys.room_tag, 2, 0, oe2.CH_CONTROL, 1, oe2.ping(9, 42)), False),
@@ -70,6 +70,37 @@ invalid = [
 ]
 write("frames", {"keys": "keys.json", "overhead": oe2.OVERHEAD, "valid": valid,
                  "invalid": [{"name": n, "frame": h, "useJoinKey": jk} for n, h, jk in invalid]})
+
+# Control message payloads (section 6): fields and exact bytes.
+n16 = bytes(range(0xA0, 0xB0))
+roster_fields = {
+    "members": [{"memberId": m.member_id, "platform": m.platform, "isHost": m.is_host, "name": m.name} for m in roster.members],
+    "successors": roster.successors,
+}
+control = [
+    {"name": "join_req", "type": oe2.JOIN_REQ, "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0x8001},
+     "hex": oe2.join_req(n16, "Rider 3", 1, 0x8001).hex()},
+    {"name": "join_ack", "type": oe2.JOIN_ACK, "fields": {"nonce": n16.hex(), "memberId": 3, "hostId": 1, "hostMicros": 123456789, "roster": roster_fields},
+     "hex": oe2.join_ack(n16, 3, 1, 123456789, roster).hex()},
+    {"name": "join_reject", "type": oe2.JOIN_REJECT, "fields": {"nonce": n16.hex(), "reason": 1}, "hex": oe2.join_reject(n16, 1).hex()},
+    {"name": "roster", "type": oe2.ROSTER, "fields": {"rosterVersion": 4, "roster": roster_fields}, "hex": oe2.roster_msg(4, roster).hex()},
+    {"name": "leave", "type": oe2.LEAVE, "fields": {"memberId": 2, "reason": 0}, "hex": oe2.leave(2, 0).hex()},
+    {"name": "ping", "type": oe2.PING, "fields": {"pingId": 4000000000, "micros": 2**63 - 1}, "hex": oe2.ping(4000000000, 2**63 - 1).hex()},
+    {"name": "pong", "type": oe2.PONG, "fields": {"pingId": 9, "micros": 42}, "hex": oe2.pong(9, 42).hex()},
+    {"name": "ack", "type": oe2.ACK, "fields": {"entries": [{"sender": 1, "seq": 13}, {"sender": 65535, "seq": 4294967295}]},
+     "hex": oe2.ack([(1, 13), (0xFFFF, 0xFFFFFFFF)]).hex()},
+    {"name": "host_handover", "type": oe2.HOST_HANDOVER, "fields": {"newHostId": 3, "rosterVersion": 7}, "hex": oe2.host_handover(3, 7).hex()},
+]
+malformed = [
+    {"name": "empty", "hex": ""},
+    {"name": "join_req_truncated", "hex": oe2.join_req(n16, "Rider 3", 1)[:-1].hex()},
+    {"name": "string_length_past_end", "hex": (bytes([oe2.JOIN_REQ]) + n16 + bytes([200]) + b"ab").hex()},
+    {"name": "ack_count_past_end", "hex": bytes([oe2.ACK, 3, 0, 1, 0, 0, 0, 1]).hex()},
+    {"name": "ack_too_many_entries", "hex": (bytes([oe2.ACK, 33]) + bytes(6 * 33)).hex()},
+    {"name": "roster_member_truncated", "hex": oe2.roster_msg(4, roster)[:12].hex()},
+]
+write("control", {"messages": control, "malformed": malformed,
+                  "unknownType": {"hex": "fe0102", "expect": "ignored, not an error"}})
 
 # Replay window: sequence of seqs and the expected accept (true) / drop (false) for each.
 seqs = [1, 2, 3, 3, 10, 5, 4, 4, 80, 16, 15, 17, 81, 200, 137, 136, 0]

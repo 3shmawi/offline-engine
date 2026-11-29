@@ -178,6 +178,22 @@ def ping(ping_id: int, micros: int) -> bytes:
     return bytes([PING]) + struct.pack(">IQ", ping_id, micros)
 
 
+def join_reject(nonce16: bytes, reason: int) -> bytes:
+    return bytes([JOIN_REJECT]) + nonce16 + bytes([reason])
+
+
+def leave(member_id: int, reason: int) -> bytes:
+    return bytes([LEAVE]) + struct.pack(">HB", member_id, reason)
+
+
+def pong(ping_id: int, echoed_micros: int) -> bytes:
+    return bytes([PONG]) + struct.pack(">IQ", ping_id, echoed_micros)
+
+
+def host_handover(new_host_id: int, roster_version: int) -> bytes:
+    return bytes([HOST_HANDOVER]) + struct.pack(">HI", new_host_id, roster_version)
+
+
 def ack(entries: list[tuple[int, int]]) -> bytes:
     if len(entries) > 32:
         raise ValueError("at most 32 ACK entries")
@@ -195,3 +211,68 @@ def invite_uri(room_id: bytes, room_key: bytes, name: str, transport: str) -> st
 
     b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()  # noqa: E731
     return f"oe://join?v=2&r={b64(room_id)}&k={b64(room_key)}&n={quote(name, safe='')}&t={transport}"
+
+
+# --- control message decoding (reference for the malformed vectors) ---
+
+class Malformed(ValueError):
+    pass
+
+
+class _Reader:
+    def __init__(self, b: bytes):
+        self.b, self.i = b, 0
+
+    def take(self, n: int) -> bytes:
+        if self.i + n > len(self.b):
+            raise Malformed("truncated")
+        out = self.b[self.i:self.i + n]
+        self.i += n
+        return out
+
+    def u8(self): return self.take(1)[0]
+    def u16(self): return struct.unpack(">H", self.take(2))[0]
+    def u32(self): return struct.unpack(">I", self.take(4))[0]
+    def u64(self): return struct.unpack(">Q", self.take(8))[0]
+
+    def str(self):
+        try:
+            return self.take(self.u8()).decode("utf-8")
+        except UnicodeDecodeError as e:
+            raise Malformed("utf-8") from e
+
+
+def _roster(r: _Reader) -> dict:
+    members = []
+    for _ in range(r.u8()):
+        mid, plat, flags = r.u16(), r.u8(), r.u8()
+        members.append({"memberId": mid, "platform": plat, "isHost": bool(flags & 1), "name": r.str()})
+    return {"members": members, "successors": [r.u16() for _ in range(r.u8())]}
+
+
+def decode_control(b: bytes) -> dict | None:
+    """Returns {"type": t, "fields": {...}}, None for unknown types, or raises Malformed."""
+    r = _Reader(b)
+    t = r.u8()
+    if t == JOIN_REQ:
+        f = {"nonce": r.take(16).hex(), "name": r.str(), "platform": r.u8(), "capabilities": r.u16()}
+    elif t == JOIN_ACK:
+        f = {"nonce": r.take(16).hex(), "memberId": r.u16(), "hostId": r.u16(), "hostMicros": r.u64(), "roster": _roster(r)}
+    elif t == JOIN_REJECT:
+        f = {"nonce": r.take(16).hex(), "reason": r.u8()}
+    elif t == ROSTER:
+        f = {"rosterVersion": r.u32(), "roster": _roster(r)}
+    elif t == LEAVE:
+        f = {"memberId": r.u16(), "reason": r.u8()}
+    elif t in (PING, PONG):
+        f = {"pingId": r.u32(), "micros": r.u64()}
+    elif t == ACK:
+        n = r.u8()
+        if n > 32:
+            raise Malformed("too many ACK entries")
+        f = {"entries": [{"sender": r.u16(), "seq": r.u32()} for _ in range(n)]}
+    elif t == HOST_HANDOVER:
+        f = {"newHostId": r.u16(), "rosterVersion": r.u32()}
+    else:
+        return None
+    return {"type": t, "fields": f}

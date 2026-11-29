@@ -1,6 +1,7 @@
 # Wire protocol v2 (engine)
 
-- **Status:** DRAFT 0.1, 2026-11-28. Under review in the Stage 2 PR.
+- **Status:** DRAFT 0.2, 2026-11-29. Under review in the Stage 2 PR.
+- **Changes in 0.2:** control channel ordering (§5), duplicate handling and flow control (§8), join retry timing and replay note (§6.1).
 - **Scope:** the engine's on-air format between devices in a room, independent of transport.
 - **Supersedes:** nothing. The Stage 1 probe format (`spikes/PROTOCOL.md`, version 1) is for measurement only.
 
@@ -82,7 +83,7 @@ They count each drop in diagnostics.
 
 | Id | Name | Reliability | Ordering | Payload |
 |---|---|---|---|---|
-| 0 | control | reliable | ordered | control message (§6) |
+| 0 | control | reliable | none (messages are order-independent: ROSTER carries `rosterVersion`, join messages carry a nonce) | control message (§6) |
 | 1 | data-reliable | reliable | ordered | `u8 appChannel ‖ bytes` |
 | 2 | data-unreliable | unreliable | none | `u8 appChannel ‖ bytes` |
 | 3 | voice | unreliable | none | voice frames (Stage 3; format reserved) |
@@ -90,7 +91,10 @@ They count each drop in diagnostics.
 | 5–255 | — | — | — | reserved |
 
 - Apps see channels 1 and 2 as numbered **app channels** 0–255 with a chosen reliability, so the engine keeps a fixed, small set of on-air channels.
-- **Ordering for reliable channels:** the encrypted payload of a reliable frame starts with a **u16 `relSeq`**, counting per (sender, channel) from 1. Receivers deliver in `relSeq` order and buffer up to 64 frames out of order.
+- **Ordering (channel 1 only):** the encrypted payload of a data-reliable frame starts with a **u16 `relSeq`**, counting per sender from 1 and wrapping modulo 2¹⁶.
+  - Receivers deliver in `relSeq` order and buffer up to 64 frames out of order.
+  - That fits the in-flight limit of §8, so a receiver never has to drop an acknowledged frame.
+  - Control frames (channel 0) carry no `relSeq`.
 
 ## 6. Control messages (channel 0)
 
@@ -115,13 +119,15 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
 ### 6.1 Join
 
 1. The member opens a link to the host (transport-specific; §7).
-2. The member sends JOIN_REQ: sender `0xFFFF`, random `seq`, `joinKey`, flags bit 0 set, and a fresh random `nonce`.
+2. The member sends JOIN_REQ: sender `0xFFFF`, random `seq`, `joinKey`, **flags 0**, and a fresh random `nonce`. Join messages are never ACKed: the retries in step 6 are their reliability, and JOIN_ACK/JOIN_REJECT answer them.
 3. The host checks capacity (default 8) and answers on the same link:
    - JOIN_ACK, encrypted under `joinKey` with the host's own `sender` and `seq`, or
    - JOIN_REJECT.
 4. The host then sends a ROSTER to everyone.
 5. A successful AEAD decrypt of JOIN_ACK proves the host knows `roomKey`. A successful decrypt of JOIN_REQ proves the member does.
-6. The member retries JOIN_REQ after 1 s, 2 s, then 4 s, with a new nonce each time, then reports `joinTimeout`.
+6. The member resends JOIN_REQ (new nonce, new random `seq`) at 1 s, 3 s and 7 s after the first attempt. If nothing has been accepted by 11 s, it reports `joinTimeout`. It accepts a JOIN_ACK/JOIN_REJECT that echoes **any** nonce it sent.
+7. The host remembers which memberId it gave to each **link**. A repeated JOIN_REQ on the same link (its JOIN_ACK was lost) gets the same memberId, not a new one.
+8. **Known limit:** JOIN_REQ has no replay protection (random `seq`, `joinKey`). An eavesdropper who replays a captured JOIN_REQ on a new link takes a roster slot until that link times out, but can't read anything: JOIN_ACK and all later traffic need `roomKey`.
 
 ### 6.2 Host succession
 
@@ -147,10 +153,15 @@ Final choices follow the Stage 1 evidence (ADR to come).
   - A frame with flags bit 0 must be ACKed by the **receiver on that link** (member → host, or host → member).
   - The host forwards a reliable frame to each other member and retransmits it per destination until ACKed.
   - Because every path is member → host → member, hop-by-hop reliability equals end-to-end reliability except when the host dies. On host death, in-flight reliable frames may be lost; apps see a `hostChanged` event.
-- **ACK body:** `u8 count ‖ count × (u16 sender ‖ u32 seq)`, at most 32 entries per ACK. Receivers ACK within 20 ms or piggyback on the next frame to that peer.
+- **ACK frames:**
+  - Body: `u8 count ‖ count × (u16 sender ‖ u32 seq)`, at most 32 entries.
+  - Sent on channel 0 by the receiver, under its own sender key, with flags 0. ACKs are never ACKed.
+  - Receivers send pending ACKs within 20 ms, or as soon as 32 are pending.
+- **Duplicates:** a frame with flags bit 0 that the replay window rejects as already seen is **ACKed again but not delivered**. Its earlier ACK was probably lost.
+- **In-flight limit (flow control):** a sender keeps at most **64 unACKed reliable frames per link**. Further reliable frames wait in a send queue for that link. This bounds the receiver's reorder buffer (§5).
 - **Retransmission:**
   - RTO = max(100 ms, 2 × smoothed RTT) from PING/PONG.
-  - Exponential backoff ×2 for up to 5 attempts, then the link is reported unhealthy.
+  - Exponential backoff ×2, at most 5 transmissions in total (first send plus 4 retries). Then the frame is abandoned and the link is reported unhealthy.
   - Unreliable channels are never ACKed or retransmitted.
 - **Liveness:** PING every 1 s on every link. A link with no received frame for `linkTimeout` (default 3 s) is closed.
 
