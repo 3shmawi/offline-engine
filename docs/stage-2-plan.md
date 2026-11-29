@@ -8,17 +8,30 @@
 
 | # | Step | Depends on | Status |
 |---|---|---|---|
-| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.2** (control ordering, duplicates, flow control, join retries) |
-| 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (31 tests; keys, frames, control messages, replay window) |
+| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.4**: 0.2 control ordering, duplicates, flow control; 0.3 rejoin and succession; 0.4 fixes found by simulation |
+| 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (33 tests; keys, frames, control messages incl. rejoin, replay window 1024) |
 | 2.3 | Shared-core technology (ADR 0003: KMP) | owner confirmation | **done**: accepted 2026-11-29 |
 | 2.4 | Core part 1: frame codec, key schedule, AEAD, replay window; passes `spec/vectors` on JVM | 2.3 | **done**: 10 tests incl. RFC 5869/8439 vectors |
 | 2.5 | Core part 2: reliability (ACK/retransmit), control messages, join | 2.4 | **done**: control codec, RetransmitQueue (64-frame window), AckBatcher, InOrderBuffer, Receiver pipeline, JoinClient/JoinServer; 38 core tests |
-| 2.6 | Core part 3: room and roster state machine, host succession; loopback and impairment simulator (loss, jitter, reorder) with 8 simulated members | 2.5 | — |
+| 2.6 | Core part 3: room and roster state machine, host succession; loopback and impairment simulator (loss, jitter, reorder) with 8 simulated members | 2.5 | **done**: `Room` + `SimNetwork`; 62 core tests incl. soak over 35 seeds (100/100 in development) |
 | 2.7 | iOS build of the core (XCFramework) + Swift CryptoKit provider pass the same vectors in CI (macOS) | 2.4 | — |
 | 2.8 | Transport choice ADR from Stage 1 evidence | **G1/G2 evidence** | blocked on device tests |
 | 2.9 | Production transport adapters (promoted from the spikes) behind `Link`; encrypted hotspot credentials | 2.8 | blocked |
 | 2.10 | Native demo apps: create/join by QR, roster, events, reconnect, host failover, on 8 mixed devices | 2.6, 2.9 | blocked |
 | 2.11 | Stage 2 report and gate G3 | all | — |
+
+## What the 2.6 simulation found (and fixed in draft 0.4)
+
+| Problem | Effect | Fix |
+|---|---|---|
+| Replay window of 64 | Late retransmissions judged "old", ACKed and silently lost | Window 1024; too-old frames are not ACKed |
+| Give-up after 5 transmissions | Healthy links dropped at 10 % loss, cascading | Backoff capped at 2 s, give-up after 10 s |
+| Ordering started at relSeq 1 | Late joiners never received reliable data | `nextRelSeq` per member in the roster sets baselines |
+| First-frame baseline | Each sender's first message lost when reordered | Roster baselines; 300 ms settle as fallback only |
+| Rejoin gave a new id | Member identity changed after a link drop | Any free former id is given back |
+| UnACKed frames died with a link | Permanent gaps for everyone | Carry-over to the new link (member and host side) |
+| Roster version kept across hosts | Stale rosters after failover | Versions reset per host on JOIN_ACK |
+| Gap skip at 5 s | Skipped frames still being retried | 11 s, longer than the 10 s give-up; buffer 256 |
 
 ## Gate G3 (from `docs/implementation-prompt.md`)
 

@@ -28,13 +28,16 @@ class ControlVectorsTest {
     private fun roster(o: JsonObject) = Roster(
         o.getValue("members").jsonArray.map {
             val m = it.o
-            Member(m.i("memberId"), Platform.of(m.i("platform")), m.getValue("isHost").jsonPrimitive.boolean, m.s("name"))
+            Member(m.i("memberId"), Platform.of(m.i("platform")), m.getValue("isHost").jsonPrimitive.boolean, m.s("name"), m.i("nextRelSeq"))
         },
         o.getValue("successors").jsonArray.map { it.jsonPrimitive.int },
     )
 
     private fun expected(name: String, f: JsonObject): Control = when (name) {
-        "join_req" -> Control.JoinReq(hex(f.s("nonce")), f.s("name"), Platform.of(f.i("platform")), f.i("capabilities"))
+        "join_req", "join_req_rejoin" -> Control.JoinReq(
+            hex(f.s("nonce")), f.s("name"), Platform.of(f.i("platform")), f.i("capabilities"),
+            if (f.containsKey("previousMemberId")) f.i("previousMemberId") else null,
+        )
         "join_ack" -> Control.JoinAck(hex(f.s("nonce")), f.i("memberId"), f.i("hostId"), f.l("hostMicros"), roster(f.getValue("roster").o))
         "join_reject" -> Control.JoinReject(hex(f.s("nonce")), f.i("reason"))
         "roster" -> Control.RosterUpdate(f.l("rosterVersion"), roster(f.getValue("roster").o))

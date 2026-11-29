@@ -8,9 +8,21 @@
         "nonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
         "name": "Rider 3",
         "platform": 1,
-        "capabilities": 32769
+        "capabilities": 1
       },
-      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0752696465722033018001"
+      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0752696465722033010001"
+    },
+    {
+      "name": "join_req_rejoin",
+      "type": 1,
+      "fields": {
+        "nonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "name": "Rider 3",
+        "platform": 2,
+        "capabilities": 32769,
+        "previousMemberId": 7
+      },
+      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf07526964657220330280010007"
     },
     {
       "name": "join_ack",
@@ -26,18 +38,21 @@
               "memberId": 1,
               "platform": 1,
               "isHost": true,
+              "nextRelSeq": 41,
               "name": "Host A"
             },
             {
               "memberId": 2,
               "platform": 2,
               "isHost": false,
+              "nextRelSeq": 7,
               "name": "\u0645\u0647\u0627"
             },
             {
               "memberId": 3,
               "platform": 1,
               "isHost": false,
+              "nextRelSeq": 1,
               "name": "Rider 3"
             }
           ],
@@ -47,7 +62,7 @@
           ]
         }
       },
-      "hex": "02a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0003000100000000075bcd15030001010106486f737420410002020006d985d987d8a70003010007526964657220330200030002"
+      "hex": "02a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0003000100000000075bcd150300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002"
     },
     {
       "name": "join_reject",
@@ -69,18 +84,21 @@
               "memberId": 1,
               "platform": 1,
               "isHost": true,
+              "nextRelSeq": 41,
               "name": "Host A"
             },
             {
               "memberId": 2,
               "platform": 2,
               "isHost": false,
+              "nextRelSeq": 7,
               "name": "\u0645\u0647\u0627"
             },
             {
               "memberId": 3,
               "platform": 1,
               "isHost": false,
+              "nextRelSeq": 1,
               "name": "Rider 3"
             }
           ],
@@ -90,7 +108,7 @@
           ]
         }
       },
-      "hex": "0400000004030001010106486f737420410002020006d985d987d8a70003010007526964657220330200030002"
+      "hex": "04000000040300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002"
     },
     {
       "name": "leave",
@@ -156,6 +174,10 @@
       "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf07526964657220330100"
     },
     {
+      "name": "join_req_rejoin_missing_id",
+      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0752696465722033018000"
+    },
+    {
       "name": "string_length_past_end",
       "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeafc86162"
     },
@@ -169,7 +191,7 @@
     },
     {
       "name": "roster_member_truncated",
-      "hex": "040000000403000101010648"
+      "hex": "040000000403000101010029"
     }
   ],
   "unknownType": {

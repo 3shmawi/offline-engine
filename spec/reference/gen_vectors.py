@@ -18,7 +18,7 @@ def write(name, doc):
 
 
 roster = oe2.Roster(
-    members=[oe2.Member(1, 1, True, "Host A"), oe2.Member(2, 2, False, "مها"), oe2.Member(3, 1, False, "Rider 3")],
+    members=[oe2.Member(1, 1, True, "Host A", 41), oe2.Member(2, 2, False, "مها", 7), oe2.Member(3, 1, False, "Rider 3", 1)],
     successors=[3, 2],
 )
 
@@ -74,12 +74,16 @@ write("frames", {"keys": "keys.json", "overhead": oe2.OVERHEAD, "valid": valid,
 # Control message payloads (section 6): fields and exact bytes.
 n16 = bytes(range(0xA0, 0xB0))
 roster_fields = {
-    "members": [{"memberId": m.member_id, "platform": m.platform, "isHost": m.is_host, "name": m.name} for m in roster.members],
+    "members": [{"memberId": m.member_id, "platform": m.platform, "isHost": m.is_host, "nextRelSeq": m.next_rel_seq, "name": m.name}
+                for m in roster.members],
     "successors": roster.successors,
 }
 control = [
-    {"name": "join_req", "type": oe2.JOIN_REQ, "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0x8001},
-     "hex": oe2.join_req(n16, "Rider 3", 1, 0x8001).hex()},
+    {"name": "join_req", "type": oe2.JOIN_REQ, "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0x0001},
+     "hex": oe2.join_req(n16, "Rider 3", 1, 0x0001).hex()},
+    {"name": "join_req_rejoin", "type": oe2.JOIN_REQ,
+     "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 2, "capabilities": 0x8001, "previousMemberId": 7},
+     "hex": oe2.join_req(n16, "Rider 3", 2, 0x0001, previous_member_id=7).hex()},
     {"name": "join_ack", "type": oe2.JOIN_ACK, "fields": {"nonce": n16.hex(), "memberId": 3, "hostId": 1, "hostMicros": 123456789, "roster": roster_fields},
      "hex": oe2.join_ack(n16, 3, 1, 123456789, roster).hex()},
     {"name": "join_reject", "type": oe2.JOIN_REJECT, "fields": {"nonce": n16.hex(), "reason": 1}, "hex": oe2.join_reject(n16, 1).hex()},
@@ -94,6 +98,7 @@ control = [
 malformed = [
     {"name": "empty", "hex": ""},
     {"name": "join_req_truncated", "hex": oe2.join_req(n16, "Rider 3", 1)[:-1].hex()},
+    {"name": "join_req_rejoin_missing_id", "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=7)[:-2].hex()},
     {"name": "string_length_past_end", "hex": (bytes([oe2.JOIN_REQ]) + n16 + bytes([200]) + b"ab").hex()},
     {"name": "ack_count_past_end", "hex": bytes([oe2.ACK, 3, 0, 1, 0, 0, 0, 1]).hex()},
     {"name": "ack_too_many_entries", "hex": (bytes([oe2.ACK, 33]) + bytes(6 * 33)).hex()},
@@ -103,7 +108,8 @@ write("control", {"messages": control, "malformed": malformed,
                   "unknownType": {"hex": "fe0102", "expect": "ignored, not an error"}})
 
 # Replay window: sequence of seqs and the expected accept (true) / drop (false) for each.
-seqs = [1, 2, 3, 3, 10, 5, 4, 4, 80, 16, 15, 17, 81, 200, 137, 136, 0]
+seqs = [1, 2, 3, 3, 10, 5, 4, 4, 1100, 76, 75, 77, 1101, 5000, 3977, 3976, 3976, 5000, 0, 4294967295, 3977]
 w = oe2.ReplayWindow()
-write("replay_window", {"size": 64, "steps": [{"seq": s, "accept": w.check_and_update(s)} for s in seqs]})
+write("replay_window", {"size": oe2.ReplayWindow.SIZE,
+                        "steps": [{"seq": s, "result": w.check_and_update(s)} for s in seqs]})
 print("wrote", sorted(p.name for p in OUT.glob("*.json")))

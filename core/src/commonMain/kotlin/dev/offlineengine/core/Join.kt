@@ -11,6 +11,8 @@ public class JoinClient(
     private val name: String,
     private val platform: Platform,
     private val capabilities: Int = 0,
+    /** Set when rejoining a new host after a takeover (§6.2). */
+    private val previousMemberId: Int? = null,
 ) {
     public sealed class State {
         public object Idle : State()
@@ -78,7 +80,7 @@ public class JoinClient(
         val nonce = crypto.randomBytes(16)
         nonces += nonce
         val seq = Be.u32(crypto.randomBytes(4), 0).coerceAtLeast(1)
-        val payload = Control.encode(Control.JoinReq(nonce, name, platform, capabilities))
+        val payload = Control.encode(Control.JoinReq(nonce, name, platform, capabilities, previousMemberId))
         val frame = Frame(0, keys.roomTag, Frame.UNASSIGNED, 0, Channels.CONTROL, seq, payload)
         return codec.seal(frame, useJoinKey = true)
     }
@@ -100,13 +102,22 @@ public class JoinServer(
     private val hostId: Int,
     private val seq: SeqCounter,
     private val capacity: Int = 8,
+    /** First id handed to a new member. A host that took over passes max(roster ids) + 1. */
+    firstNewId: Int = hostId + 1,
 ) {
     private val byLink = HashMap<String, Int>()
-    private var nextId = hostId + 1
+    private var nextId = firstNewId
 
     public sealed class Outcome {
         /** A member joined (or re-sent JOIN_REQ on the same link): send [reply] on that link. */
-        public data class Accepted(val memberId: Int, val name: String, val platform: Platform, val isRetry: Boolean, val reply: ByteArray) : Outcome()
+        public data class Accepted(
+            val memberId: Int,
+            val name: String,
+            val platform: Platform,
+            val isRetry: Boolean,
+            val isRejoin: Boolean,
+            val reply: ByteArray,
+        ) : Outcome()
         public data class Rejected(val reason: Int, val reply: ByteArray) : Outcome()
         /** Not a valid JOIN_REQ for this room: drop silently. */
         public object Ignored : Outcome()
@@ -123,6 +134,8 @@ public class JoinServer(
         memberCount: Int,
         hostMicros: Long,
         rosterWith: (memberId: Int, name: String, platform: Platform) -> Roster,
+        /** True if [id] is reserved for rejoin and not yet claimed by another link (§6.2). */
+        canRejoin: (id: Int) -> Boolean = { false },
     ): Outcome {
         val opened = codec.open(bytes, useJoinKey = true) as? Opened.Ok ?: return Outcome.Ignored
         val f = opened.frame
@@ -134,13 +147,19 @@ public class JoinServer(
         } ?: return Outcome.Ignored
 
         val existing = byLink[linkId]
-        if (existing == null && memberCount >= capacity) {
+        val prev = req.previousMemberId
+        val rejoin = existing == null && prev != null && canRejoin(prev)
+        if (existing == null && !rejoin && memberCount >= capacity) {
             return Outcome.Rejected(Control.REJECT_FULL, reply(Control.JoinReject(req.nonce, Control.REJECT_FULL)))
         }
-        val id = existing ?: nextId++.also { byLink[linkId] = it }
+        val id = when {
+            existing != null -> existing
+            rejoin -> prev!!.also { byLink[linkId] = it }
+            else -> nextId++.also { byLink[linkId] = it }
+        }
         check(id < Frame.UNASSIGNED) { "memberId space exhausted" }
         val ack = Control.JoinAck(req.nonce, id, hostId, hostMicros, rosterWith(id, req.name, req.platform))
-        return Outcome.Accepted(id, req.name, req.platform, existing != null, reply(ack))
+        return Outcome.Accepted(id, req.name, req.platform, existing != null, rejoin, reply(ack))
     }
 
     /** Forget a link (it closed); its memberId is not reused. */

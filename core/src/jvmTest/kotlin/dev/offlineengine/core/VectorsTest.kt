@@ -77,7 +77,8 @@ class VectorsTest {
         val w = ReplayWindow()
         for (step in load("replay_window.json").getValue("steps").jsonArray.map { it.jsonObject }) {
             val seq = step.getValue("seq").jsonPrimitive.long
-            assertEquals(step.getValue("accept").jsonPrimitive.boolean, w.checkAndUpdate(seq), "seq $seq")
+            val want = ReplayWindow.Result.valueOf(step.getValue("result").jsonPrimitive.content.uppercase())
+            assertEquals(want, w.checkAndUpdate(seq), "seq $seq")
         }
     }
 }

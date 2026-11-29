@@ -11,7 +11,8 @@ public enum class Platform(public val code: Int) {
     }
 }
 
-public data class Member(val memberId: Int, val platform: Platform, val isHost: Boolean, val name: String)
+/** [nextRelSeq]: the host's next expected channel-1 relSeq from this member (wire protocol §5). */
+public data class Member(val memberId: Int, val platform: Platform, val isHost: Boolean, val name: String, val nextRelSeq: Int = 1)
 
 /** Room roster plus the host successor list (wire protocol §6, §6.2). */
 public data class Roster(val members: List<Member>, val successors: List<Int>)
@@ -20,7 +21,16 @@ public data class AckEntry(val sender: Int, val seq: Long)
 
 /** Control messages on channel 0 (wire protocol §6). */
 public sealed class Control {
-    public class JoinReq(public val nonce: ByteArray, public val name: String, public val platform: Platform, public val capabilities: Int) : Control()
+    /** [previousMemberId] non-null = rejoin after a host change (capabilities bit 15, §6.2). */
+    public class JoinReq(
+        public val nonce: ByteArray,
+        public val name: String,
+        public val platform: Platform,
+        capabilities: Int,
+        public val previousMemberId: Int? = null,
+    ) : Control() {
+        public val capabilities: Int = if (previousMemberId != null) capabilities or CAP_REJOIN else capabilities and CAP_REJOIN.inv()
+    }
     public class JoinAck(public val nonce: ByteArray, public val memberId: Int, public val hostId: Int, public val hostMicros: Long, public val roster: Roster) : Control()
     public class JoinReject(public val nonce: ByteArray, public val reason: Int) : Control()
     public data class RosterUpdate(val rosterVersion: Long, val roster: Roster) : Control()
@@ -41,6 +51,7 @@ public sealed class Control {
         public const val ACK: Int = 8
         public const val HOST_HANDOVER: Int = 9
         public const val MAX_ACK_ENTRIES: Int = 32
+        public const val CAP_REJOIN: Int = 0x8000
 
         public const val REJECT_FULL: Int = 1
         public const val REJECT_VERSION: Int = 2
@@ -49,7 +60,10 @@ public sealed class Control {
         public fun encode(m: Control): ByteArray {
             val w = Writer()
             when (m) {
-                is JoinReq -> w.u8(JOIN_REQ).nonce(m.nonce).str(m.name).u8(m.platform.code).u16(m.capabilities)
+                is JoinReq -> {
+                    w.u8(JOIN_REQ).nonce(m.nonce).str(m.name).u8(m.platform.code).u16(m.capabilities)
+                    m.previousMemberId?.let { w.u16(it) }
+                }
                 is JoinAck -> w.u8(JOIN_ACK).nonce(m.nonce).u16(m.memberId).u16(m.hostId).u64(m.hostMicros).roster(m.roster)
                 is JoinReject -> w.u8(JOIN_REJECT).nonce(m.nonce).u8(m.reason)
                 is RosterUpdate -> w.u8(ROSTER).u32(m.rosterVersion).roster(m.roster)
@@ -70,7 +84,13 @@ public sealed class Control {
         public fun decode(b: ByteArray): Control? {
             val r = Reader(b)
             return when (r.u8()) {
-                JOIN_REQ -> JoinReq(r.take(16), r.str(), Platform.of(r.u8()), r.u16())
+                JOIN_REQ -> {
+                    val nonce = r.take(16)
+                    val name = r.str()
+                    val platform = Platform.of(r.u8())
+                    val caps = r.u16()
+                    JoinReq(nonce, name, platform, caps, if (caps and CAP_REJOIN != 0) r.u16() else null)
+                }
                 JOIN_ACK -> JoinAck(r.take(16), r.u16(), r.u16(), r.u64(), r.roster())
                 JOIN_REJECT -> JoinReject(r.take(16), r.u8())
                 ROSTER -> RosterUpdate(r.u32(), r.roster())
@@ -103,7 +123,7 @@ public sealed class Control {
         }
         fun roster(r: Roster) = apply {
             u8(r.members.size)
-            r.members.forEach { u16(it.memberId).u8(it.platform.code).u8(if (it.isHost) 1 else 0).str(it.name) }
+            r.members.forEach { u16(it.memberId).u8(it.platform.code).u8(if (it.isHost) 1 else 0).u16(it.nextRelSeq).str(it.name) }
             u8(r.successors.size)
             r.successors.forEach { u16(it) }
         }
@@ -131,7 +151,13 @@ public sealed class Control {
             throw MalformedException("invalid UTF-8")
         }
         fun roster(): Roster {
-            val members = List(u8()) { Member(u16(), Platform.of(u8()), u8() and 1 == 1, str()) }
+            val members = List(u8()) {
+                val id = u16()
+                val platform = Platform.of(u8())
+                val isHost = u8() and 1 == 1
+                val next = u16()
+                Member(id, platform, isHost, str(), next)
+            }
             return Roster(members, List(u8()) { u16() })
         }
     }

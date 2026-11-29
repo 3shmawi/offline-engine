@@ -52,9 +52,14 @@ public class Receiver(private val codec: FrameCodec) {
             if (buf.classify(relSeq) == InOrderBuffer.Status.TOO_FAR_AHEAD) return drop("TOO_FAR_AHEAD")
         }
 
-        if (!window.checkAndUpdate(frame.seq)) {
-            if (frame.ackRequested) batcher(linkId).add(ackEntry, nowMs)
-            return Result.Duplicate
+        when (window.checkAndUpdate(frame.seq)) {
+            ReplayWindow.Result.NEW -> {}
+            ReplayWindow.Result.DUPLICATE -> {
+                if (frame.ackRequested) batcher(linkId).add(ackEntry, nowMs)
+                return Result.Duplicate
+            }
+            // Too old to judge: no ACK, so the sender's give-up surfaces it (never a silent loss).
+            ReplayWindow.Result.TOO_OLD -> return drop("TOO_OLD")
         }
         if (frame.ackRequested) batcher(linkId).add(ackEntry, nowMs)
 
@@ -73,9 +78,8 @@ public class Receiver(private val codec: FrameCodec) {
                 }
             }
             Channels.DATA_RELIABLE -> {
-                val (status, out) = ordered.getValue(frame.sender).accept(relSeq, frame.payload)
-                if (status == InOrderBuffer.Status.DUPLICATE) emptyList()
-                else out.map { p -> Delivery.Data(frame.sender, p[2].toInt() and 0xFF, true, p.copyOfRange(3, p.size)) }
+                val (status, out) = ordered.getValue(frame.sender).accept(relSeq, frame.payload, nowMs)
+                if (status == InOrderBuffer.Status.DUPLICATE) emptyList() else out.map { reliableDelivery(frame.sender, it) }
             }
             Channels.DATA_UNRELIABLE -> {
                 if (frame.payload.isEmpty()) return drop("SHORT_UNRELIABLE")
@@ -90,8 +94,35 @@ public class Receiver(private val codec: FrameCodec) {
         return Result.Fresh(frame, deliveries)
     }
 
+    /** Reliable data released by ending a settle time (§5). Call regularly, e.g. every 10 ms. */
+    public fun pollOrdered(nowMs: Long): List<Delivery> =
+        ordered.flatMap { (sender, buf) -> buf.poll(nowMs).map { reliableDelivery(sender, it) } }
+
+    private fun reliableDelivery(sender: Int, p: ByteArray) = Delivery.Data(sender, p[2].toInt() and 0xFF, true, p.copyOfRange(3, p.size))
+
     /** ACK message due on [linkId], if any (call regularly, e.g. every 10 ms). */
     public fun pollAck(linkId: String, nowMs: Long): Control.Ack? = acks[linkId]?.poll(nowMs)
+
+    /** Forget all channel-1 ordering state (before applying the baselines of a JOIN_ACK, §5). */
+    public fun resetOrdering() {
+        ordered.clear()
+    }
+
+    /**
+     * Sets the expected relSeq for [sender] (§5 baselines). With [onlyIfUnknown], an existing
+     * baseline is kept. Returns reliable data that became deliverable.
+     */
+    public fun setBaseline(sender: Int, relSeq: Int, nowMs: Long, onlyIfUnknown: Boolean = false): List<Delivery> {
+        val buf = ordered.getOrPut(sender) { InOrderBuffer() }
+        if (onlyIfUnknown && buf.hasBaseline) return emptyList()
+        return buf.setBaseline(relSeq, nowMs).map { reliableDelivery(sender, it) }
+    }
+
+    /** The next relSeq expected from [sender], or 1 when nothing is known (a new member starts at 1). */
+    public fun nextExpected(sender: Int): Int = ordered[sender]?.nextExpected ?: 1
+
+    /** Holes skipped so far, across senders (diagnostics). */
+    public val gapsSkipped: Int get() = ordered.values.sumOf { it.skipped }
 
     /** Forget per-link state when a link closes. Replay windows are per sender and survive. */
     public fun forgetLink(linkId: String) {

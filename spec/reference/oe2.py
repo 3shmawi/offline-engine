@@ -105,30 +105,31 @@ def open_frame(keys: Keys, data: bytes, use_join_key: bool = False) -> Frame:
     return Frame(flags, tag, sender, epoch, channel, seq, pt)
 
 
-@dataclass
 class ReplayWindow:
-    """Highest seq seen plus a 64-bit bitmap of the 64 seqs below it (section 8)."""
-    highest: int = 0
-    bitmap: int = 0  # bit i set = (highest - 1 - i) seen
-    SIZE = 64
+    """Highest seq seen plus a bitmap of the SIZE seqs below it (section 8).
+    check_and_update returns "new", "duplicate" or "too_old"."""
+    SIZE = 1024
 
-    def check_and_update(self, seq: int) -> bool:
-        if seq == 0:
-            return False
+    def __init__(self):
+        self.highest = 0
+        self.seen = set()  # seqs in [highest - SIZE, highest) already seen (reference: clarity over speed)
+
+    def check_and_update(self, seq: int) -> str:
+        if seq <= 0 or seq > 0xFFFFFFFF:
+            return "too_old"
         if seq > self.highest:
-            shift = seq - self.highest
             if self.highest:
-                self.bitmap = ((self.bitmap << shift) | (1 << (shift - 1))) & ((1 << self.SIZE) - 1) if shift <= self.SIZE else 0
+                self.seen.add(self.highest)
             self.highest = seq
-            return True
+            self.seen = {s for s in self.seen if self.highest - s <= self.SIZE}
+            return "new"
         diff = self.highest - seq
-        if diff == 0 or diff > self.SIZE:
-            return False
-        bit = 1 << (diff - 1)
-        if self.bitmap & bit:
-            return False
-        self.bitmap |= bit
-        return True
+        if diff == 0 or seq in self.seen:
+            return "duplicate"
+        if diff > self.SIZE:
+            return "too_old"
+        self.seen.add(seq)
+        return "new"
 
 
 # --- control message encoding (section 6) ---
@@ -146,6 +147,7 @@ class Member:
     platform: int  # 1 android, 2 ios
     is_host: bool
     name: str
+    next_rel_seq: int = 1
 
 
 @dataclass(frozen=True)
@@ -156,14 +158,22 @@ class Roster:
     def encode(self) -> bytes:
         out = bytes([len(self.members)])
         for m in self.members:
-            out += struct.pack(">HBB", m.member_id, m.platform, 1 if m.is_host else 0) + _str(m.name)
+            out += struct.pack(">HBBH", m.member_id, m.platform, 1 if m.is_host else 0, m.next_rel_seq) + _str(m.name)
         out += bytes([len(self.successors)]) + b"".join(struct.pack(">H", s) for s in self.successors)
         return out
 
 
-def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0) -> bytes:
+CAP_REJOIN = 0x8000
+
+
+def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0, previous_member_id: int | None = None) -> bytes:
     assert len(nonce16) == 16
-    return bytes([JOIN_REQ]) + nonce16 + _str(name) + struct.pack(">BH", platform, capabilities)
+    if previous_member_id is not None:
+        capabilities |= CAP_REJOIN
+    elif capabilities & CAP_REJOIN:
+        raise ValueError("rejoin bit set without previous_member_id")
+    out = bytes([JOIN_REQ]) + nonce16 + _str(name) + struct.pack(">BH", platform, capabilities)
+    return out + (struct.pack(">H", previous_member_id) if previous_member_id is not None else b"")
 
 
 def join_ack(nonce16: bytes, member_id: int, host_id: int, host_micros: int, roster: Roster) -> bytes:
@@ -245,8 +255,8 @@ class _Reader:
 def _roster(r: _Reader) -> dict:
     members = []
     for _ in range(r.u8()):
-        mid, plat, flags = r.u16(), r.u8(), r.u8()
-        members.append({"memberId": mid, "platform": plat, "isHost": bool(flags & 1), "name": r.str()})
+        mid, plat, flags, nrs = r.u16(), r.u8(), r.u8(), r.u16()
+        members.append({"memberId": mid, "platform": plat, "isHost": bool(flags & 1), "nextRelSeq": nrs, "name": r.str()})
     return {"members": members, "successors": [r.u16() for _ in range(r.u8())]}
 
 
@@ -256,6 +266,8 @@ def decode_control(b: bytes) -> dict | None:
     t = r.u8()
     if t == JOIN_REQ:
         f = {"nonce": r.take(16).hex(), "name": r.str(), "platform": r.u8(), "capabilities": r.u16()}
+        if f["capabilities"] & CAP_REJOIN:
+            f["previousMemberId"] = r.u16()
     elif t == JOIN_ACK:
         f = {"nonce": r.take(16).hex(), "memberId": r.u16(), "hostId": r.u16(), "hostMicros": r.u64(), "roster": _roster(r)}
     elif t == JOIN_REJECT:

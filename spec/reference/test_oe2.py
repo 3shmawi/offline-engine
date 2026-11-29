@@ -39,7 +39,7 @@ def test_invalid_frames_are_dropped(v):
 def test_replay_window_vector():
     w = oe2.ReplayWindow()
     for step in json.loads((VEC / "replay_window.json").read_text())["steps"]:
-        assert w.check_and_update(step["seq"]) == step["accept"], step
+        assert w.check_and_update(step["seq"]) == step["result"], step
 
 
 def test_nonce_layout():
