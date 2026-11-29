@@ -20,6 +20,16 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | GitHub Actions | pinned to commit SHAs (same pins as `flutter-project-kit` at `d78e6ac`) | MIT | CI | checkout v7.0.1, setup-java v6.1.0, upload-artifact v7.0.2 |
 | gitleaks (Docker) | v8.30.1 | MIT | CI secrets scan | |
 
+## Stage 2
+
+| Component | Version | Licence | Used for | Notes |
+|---|---|---|---|---|
+| Kotlin Multiplatform plugin | 2.2.21 | Apache-2.0 | shared core (`core/`) | targets: JVM (Linux + CI), iosArm64 + iosSimulatorArm64 (macOS only) |
+| kotlinx-serialization-json | 1.9.0 | Apache-2.0 | **tests only**: reads `spec/vectors` in core JVM tests | not shipped |
+| javax.crypto (JDK 11+ / Android API 28+) | platform | — | `JvmCrypto`: HMAC-SHA256, ChaCha20-Poly1305 | checked 2026-11-29: Android `Cipher` docs list `ChaCha20/Poly1305/NoPadding` from API 28 |
+| Apple CryptoKit (`ChaChaPoly`, `HMAC<SHA256>`) + `SecRandomCopyBytes` | iOS 13+ | Apple SDK | `CryptoKitProvider` in `ios/OfflineEngine` (step 2.7); verified in CI on macOS and the iOS Simulator | Swift-only API: Kotlin/Native can't call it directly; CommonCrypto has no ChaCha20 |
+| Python `cryptography` | 46.0.3 | Apache-2.0 OR BSD-3-Clause | wire protocol reference + vector generation (HKDF-SHA256, ChaCha20-Poly1305) | reference/tests only, not shipped |
+
 ## Platform APIs used, and the docs to check
 
 | API | Where | Check before Stage 2 |

@@ -1,0 +1,12 @@
+# gitleaks configuration: the default rules plus one narrow allowlist.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = """
+Wire protocol conformance vectors. The "keys" there are derived from fixed, public
+test inputs (roomId = bytes 0x00..0x0f, roomKey = bytes 0x20..0x3f; see
+spec/reference/gen_vectors.py) so every implementation can check its output.
+They are not secrets and protect nothing.
+"""
+paths = ['''^spec/vectors/[^/]+\.json$''']

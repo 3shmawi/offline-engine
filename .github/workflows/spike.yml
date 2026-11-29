@@ -1,4 +1,4 @@
-name: Stage 1 spike
+name: CI
 
 on:
   pull_request:
@@ -28,6 +28,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          # Cache Gradle downloads: uncached runs hit Maven Central rate limits (HTTP 429).
+          cache: gradle
       - name: Test, lint, build
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Upload APK
@@ -44,6 +46,69 @@ jobs:
           path: |
             spikes/android-spike/app/build/reports
             spikes/android-spike/app/build/test-results
+          retention-days: 14
+
+  core:
+    name: Core (Kotlin Multiplatform, JVM tests + vectors)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: core
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: JVM tests (includes spec/vectors conformance)
+        run: ./gradlew --no-daemon jvmTest
+      - name: Upload test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-test-reports
+          path: core/build/reports
+          retention-days: 14
+
+  core-apple:
+    name: Core on Apple (iOS Simulator tests, XCFramework, Swift SDK + CryptoKit)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+      - name: Kotlin/Native tests (iOS Simulator, macOS) and XCFramework
+        working-directory: core
+        run: ./gradlew --no-daemon iosSimulatorArm64Test macosArm64Test assembleOfflineEngineCoreReleaseXCFramework
+      - name: Put the XCFramework where the Swift package expects it
+        run: |
+          mkdir -p ios/OfflineEngine/Frameworks
+          cp -R core/build/XCFrameworks/release/OfflineEngineCore.xcframework ios/OfflineEngine/Frameworks/
+      - name: Swift SDK tests on macOS (vectors + room loopback through CryptoKit)
+        run: swift test --package-path ios/OfflineEngine
+      - name: Swift SDK tests on the iOS Simulator
+        working-directory: ios/OfflineEngine
+        run: |
+          set -o pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          echo "Simulator: $udid"
+          xcodebuild test -scheme OfflineEngine -destination "id=$udid" > xcodebuild.log 2>&1 || status=$?
+          grep -E "(error|warning): |Test Case .* (passed|failed)|Executed|TEST (SUCCEEDED|FAILED)" xcodebuild.log | sort -u | tail -n 60
+          exit ${status:-0}
+      - name: Upload Kotlin/Native test reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: core-apple-reports
+          path: core/build/reports
           retention-days: 14
 
   ios:
@@ -75,16 +140,20 @@ jobs:
           exit $status
 
   harness:
-    name: Analysis harness tests
+    name: Harness and protocol reference tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: pytest
+      - name: pytest (harness + wire protocol reference)
         run: |
-          python3 -m pip install --quiet pytest==8.4.2
-          python3 -m pytest -q tools/harness
+          python3 -m pip install --quiet pytest==8.4.2 cryptography==46.0.3
+          python3 -m pytest -q tools/harness spec/reference
+      - name: Vectors are up to date
+        run: |
+          python3 spec/reference/gen_vectors.py
+          git diff --exit-code spec/vectors
 
   security:
     name: Secrets scan
@@ -97,4 +166,4 @@ jobs:
       - name: gitleaks
         run: |
           docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.30.1 \
-            git --no-banner --redact -v /repo
+            git --no-banner --redact -v -c /repo/.gitleaks.toml /repo

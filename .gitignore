@@ -34,3 +34,10 @@ coverage/
 # Python
 __pycache__/
 *.pyc
+
+# Kotlin 2.x compiler data
+.kotlin/
+
+# Swift package build output and the copied core XCFramework
+ios/OfflineEngine/.build/
+ios/OfflineEngine/Frameworks/

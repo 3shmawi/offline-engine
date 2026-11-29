@@ -4,7 +4,7 @@ An offline, cross-platform (Android + iOS) engine for nearby device-to-device co
 
 Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders, with mixed Android and iPhone groups, Bluetooth headsets and the screen locked.
 
-> **Status: Stage 1 (connectivity spike) in progress.** The native test apps are in [`spikes/`](spikes/); the field test plan is [`docs/testing.md`](docs/testing.md).
+> **Status:** Stage 1 tools are merged and device tests are pending ([report](docs/stage-1-report.md)). Stage 2 (protocol, rooms, security) has started on the transport-independent work ([plan](docs/stage-2-plan.md), [wire protocol](docs/wire-protocol.md)).
 > There is no engine code yet. Work proceeds stage by stage, and each stage needs approval before the next starts.
 
 ## Documents
@@ -16,6 +16,8 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | [docs/flutter-kit-reuse.md](docs/flutter-kit-reuse.md) | What is taken from `flutter-project-kit`, and what isn't |
 | [docs/adr/](docs/adr/) | Architecture Decision Records |
 | [spikes/](spikes/) | Stage 1 native test apps (Android, iPhone) and probe protocol |
+| [docs/wire-protocol.md](docs/wire-protocol.md) | Engine wire protocol v2 (draft) — vectors in [spec/](spec/) |
+| [docs/stage-2-plan.md](docs/stage-2-plan.md) | Stage 2 steps and gate G3 |
 | [docs/testing.md](docs/testing.md) | Stage 1 field test plan (gates G1, G2) |
 | [docs/dependencies.md](docs/dependencies.md) | Toolchain, libraries and licences |
 | [docs/prior-art-ble-anti-theft.md](docs/prior-art-ble-anti-theft.md) | What was (and wasn't) reusable from `ble_anti_theft` |
@@ -31,13 +33,21 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | 8 mixed devices | chosen at Gate G1 | UNVERIFIED |
 | Voice, headset, screen locked | — | UNVERIFIED |
 
+## Layout
+
+| Path | What |
+|---|---|
+| `spikes/` | Stage 1 native test apps (Android, iPhone) |
+| `spec/` | Wire protocol v2 reference (Python) and conformance vectors |
+| `core/` | Shared protocol core, Kotlin Multiplatform (ADR 0003): JVM/Android + iOS/macOS XCFramework |
+| `ios/OfflineEngine/` | Swift package around the core, with the CryptoKit provider |
+| `tools/harness/` | Log analysis for device tests |
+
 ## Planned layout
 
 The directories below are created when their stage starts.
 
 ```
-spec/          wire protocol test vectors (Stage 2)
-core/          shared protocol core (Stage 2; KMP or Rust, decided at Gate G2)
 android/       Kotlin SDK: engine + voice
 ios/           Swift Package: OfflineEngine + OfflineVoice
 flutter/       offline_engine + offline_voice plugins, example app (Stage 4)
