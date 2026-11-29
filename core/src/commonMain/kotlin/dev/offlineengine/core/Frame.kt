@@ -72,6 +72,9 @@ public class FrameCodec(private val keys: RoomKeys, private val crypto: CryptoPr
         return Opened.Ok(Frame(flags, tag, sender, epoch, channel, seq, plain))
     }
 
+    /** [open] for callers without sealed-class support (Swift/Objective-C): the frame, or null if dropped. */
+    public fun openOrNull(data: ByteArray, useJoinKey: Boolean): Frame? = (open(data, useJoinKey) as? Opened.Ok)?.frame
+
     public companion object {
         public const val VERSION: Int = 2
         public const val HEADER_SIZE: Int = 16

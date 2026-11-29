@@ -1,4 +1,5 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.apple.XCFramework
 
 plugins {
     kotlin("multiplatform") version "2.2.21"
@@ -20,10 +21,13 @@ kotlin {
         }
     }
     if (isMac) {
-        listOf(iosArm64(), iosSimulatorArm64()).forEach {
+        // iPhone, iPhone Simulator, and macOS (so the Swift package's tests also run with `swift test`).
+        val xcf = XCFramework("OfflineEngineCore")
+        listOf(iosArm64(), iosSimulatorArm64(), macosArm64()).forEach {
             it.binaries.framework {
                 baseName = "OfflineEngineCore"
                 isStatic = true
+                xcf.add(this)
             }
         }
     }
