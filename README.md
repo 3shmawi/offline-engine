@@ -33,12 +33,20 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | 8 mixed devices | chosen at Gate G1 | UNVERIFIED |
 | Voice, headset, screen locked | — | UNVERIFIED |
 
+## Layout
+
+| Path | What |
+|---|---|
+| `spikes/` | Stage 1 native test apps (Android, iPhone) |
+| `spec/` | Wire protocol v2 reference (Python) and conformance vectors |
+| `core/` | Shared protocol core, Kotlin Multiplatform (ADR 0003) |
+| `tools/harness/` | Log analysis for device tests |
+
 ## Planned layout
 
 The directories below are created when their stage starts.
 
 ```
-core/          shared protocol core (Stage 2; KMP or Rust, decided at Gate G2)
 android/       Kotlin SDK: engine + voice
 ios/           Swift Package: OfflineEngine + OfflineVoice
 flutter/       offline_engine + offline_voice plugins, example app (Stage 4)

@@ -1,6 +1,6 @@
 # ADR 0003 — Shared protocol core in Kotlin Multiplatform
 
-- **Status:** PROPOSED. Needs owner confirmation before core code is written.
+- **Status:** ACCEPTED by the owner, 2026-11-29
 - **Date:** 2026-11-28
 
 ## Context
@@ -32,19 +32,21 @@ Constraints:
 | Build and CI | Gradle; iOS framework needs a macOS runner | cargo + cross toolchains; macOS for iOS | Gradle + SwiftPM |
 | Risk | Kotlin/Native on iOS: binary size (+~2–4 MB) and debugging | Higher learning cost; FFI boundary on both platforms | Drift between implementations, double test effort |
 
-## Decision (proposed)
+## Decision
 
 Use **Kotlin Multiplatform** for the shared core (`core/`), with targets:
 - JVM, for fast unit tests (runs in this cloud environment and in CI on Linux)
 - Android
 - iOS (arm64 and simulator)
 
-- AEAD and HKDF use platform crypto through `expect/actual`: `javax.crypto` ChaCha20-Poly1305 (Android API 28+) and CryptoKit. That keeps third-party crypto out.
-- **Fallback:** libsodium, if a platform gap appears.
-- The conformance vectors in `spec/vectors/` are the contract. The core must pass all of them on JVM and iOS in CI.
+- **Crypto is injected, not implemented.** The core defines a small `CryptoProvider` interface: HMAC-SHA256, plus ChaCha20-Poly1305 seal/open. HKDF is built on the HMAC in common code.
+  - **JVM/Android:** `javax.crypto` (`ChaCha20-Poly1305`, Android API 28+; our minimum is 29), shipped in the core.
+  - **iOS:** CryptoKit is Swift-only, so Kotlin/Native can't call it, and CommonCrypto has no ChaCha20 (checked 2026-11-29). The iOS SDK therefore implements `CryptoProvider` in Swift with CryptoKit `ChaChaPoly` and `HMAC<SHA256>` and passes it in. The core sees it through the exported Objective-C protocol.
+  - **No third-party crypto, no hand-written ciphers.** Fallback if needed: `cryptography-kotlin` (Apache-2.0, has a CryptoKit provider) or libsodium (ISC).
+- The conformance vectors in `spec/vectors/` are the contract. The core must pass all of them on the JVM in CI, and through the Swift CryptoKit provider on iOS (step 2.7).
+- iOS Kotlin/Native targets build only on macOS. On Linux (this cloud environment) the build declares the JVM target only.
 
 ## Consequences
 
 - Kotlin is the language of the Android SDK and of the shared logic. Swift stays for the iOS transports and audio only. Nobody needs to learn Rust.
 - The iOS SDK wraps the KMP framework behind a small Swift API (Stage 2 native demo, Stage 4 Flutter plugin).
-- **If the owner prefers Rust**, the spec and vectors don't change. Only `core/` would be written in Rust.
