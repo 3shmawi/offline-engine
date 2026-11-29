@@ -39,7 +39,8 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 |---|---|
 | `spikes/` | Stage 1 native test apps (Android, iPhone) |
 | `spec/` | Wire protocol v2 reference (Python) and conformance vectors |
-| `core/` | Shared protocol core, Kotlin Multiplatform (ADR 0003) |
+| `core/` | Shared protocol core, Kotlin Multiplatform (ADR 0003): JVM/Android + iOS/macOS XCFramework |
+| `ios/OfflineEngine/` | Swift package around the core, with the CryptoKit provider |
 | `tools/harness/` | Log analysis for device tests |
 
 ## Planned layout
