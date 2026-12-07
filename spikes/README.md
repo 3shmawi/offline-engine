@@ -25,7 +25,9 @@ The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../doc
 
 ### Android
 
-You can either:
+**Play internal testing** (like TestFlight; installs from the Play Store): one-time setup in [docs/play-internal.md](../docs/play-internal.md), then **Actions → "Play internal testing (Android spike)" → Run workflow**.
+
+Or sideload, either way:
 - **Download the APK** from the latest *Stage 1 spike* GitHub Actions run (artifact `oe-spike-android-apk`), or
 - **Build it locally:**
   ```bash

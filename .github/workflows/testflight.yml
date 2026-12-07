@@ -2,7 +2,7 @@ name: TestFlight (iOS spike)
 
 # Builds spikes/ios-spike and uploads it to TestFlight for internal testers.
 # Run it by hand: Actions → "TestFlight (iOS spike)" → Run workflow.
-# One-time setup (bundle ID, app record, secrets, variables): docs/testflight.md.
+# One-time setup: tool/setup_test_distribution.sh, then the Apple steps in docs/testflight.md.
 on:
   workflow_dispatch:
 
@@ -28,7 +28,7 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
-      IOS_BUNDLE_ID: ${{ vars.IOS_SPIKE_BUNDLE_ID }}
+      IOS_BUNDLE_ID: ${{ vars.SPIKE_APP_ID }}
       BUILD_NUMBER: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -42,7 +42,7 @@ jobs:
             [ -n "${!v}" ] || missing="$missing $v"
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing:$missing. See docs/testflight.md (secrets: ASC_*; variables: APPLE_TEAM_ID, IOS_SPIKE_BUNDLE_ID)."
+            echo "::error::Missing:$missing. Run tool/setup_test_distribution.sh (see docs/testflight.md)."
             exit 1
           fi
           xcodebuild -version
