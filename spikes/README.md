@@ -37,7 +37,11 @@ You can either:
 
 Install it with `adb install -r app-debug.apk`, or copy it to the phone and open it.
 
-### iPhone (needs a Mac with Xcode 16+)
+### iPhone: TestFlight (no Mac needed)
+
+Do the one-time setup in [docs/testflight.md](../docs/testflight.md) (API key secrets, bundle ID, app record). Then run **Actions → "TestFlight (iOS spike)" → Run workflow** and install from the TestFlight app.
+
+### iPhone: build locally instead (needs a Mac with Xcode 16+)
 
 1. Install XcodeGen:
    ```bash

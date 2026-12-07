@@ -17,6 +17,7 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | XcodeGen | latest from Homebrew | MIT | generates the iOS project | not pinned yet — pin before Stage 2 |
 | Apple frameworks: CoreBluetooth, Network, NetworkExtension, AVFoundation, SwiftUI | iOS 16+ SDK | Apple SDK | iOS spike | `NEHotspotConfiguration` needs the Hotspot Configuration entitlement |
 | Python 3 + pytest | 3.x / 8.4.2 | PSF / MIT | log analysis and its tests | no runtime dependencies |
+| TestFlight upload | Xcode on `macos-latest` | Apple | `xcodebuild archive` / `-exportArchive` with `destination: upload` and API-key cloud signing (`-allowProvisioningUpdates -authenticationKey*`) | `docs/testflight.md`; same secret names as flutter-project-kit |
 | GitHub Actions | pinned to commit SHAs (same pins as `flutter-project-kit` at `d78e6ac`) | MIT | CI | checkout v7.0.1, setup-java v6.1.0, upload-artifact v7.0.2 |
 | gitleaks (Docker) | v8.30.1 | MIT | CI secrets scan | |
 
