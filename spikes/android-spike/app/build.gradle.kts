@@ -8,7 +8,8 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.offlineengine.spike"
+        // Same ID as the iOS app (owner decision, 2026-12-07). The Kotlin package stays dev.offlineengine.spike.
+        applicationId = "com.mohager.oespike"
         // L2CAP connection-oriented channels need API 29 (Android 10).
         minSdk = 29
         targetSdk = 36
