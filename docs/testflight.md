@@ -1,6 +1,14 @@
 # TestFlight for the iOS spike app
 
-The workflow `.github/workflows/testflight.yml` builds `spikes/ios-spike`, signs it and uploads it to TestFlight. There is no Mac on your side. Signing works **like your flutter-project-kit apps**: your **Apple Distribution certificate** (`.p12`) is imported into a temporary keychain on the runner, and your App Store Connect API key creates the App Store provisioning profile.
+The workflow `.github/workflows/testflight.yml` builds `spikes/ios-spike`, signs it and uploads it to TestFlight. There is no Mac on your side. Signing works **like your flutter-project-kit apps**:
+1. Your **Apple Distribution certificate** (`.p12`) goes into a temporary keychain on the runner.
+2. `tool/ci/asc_profile.py` uses your App Store Connect API key to:
+   - check that the App ID `com.mohager.oespike` exists with the Hotspot capability (and register it or enable the capability if it can)
+   - find your certificate
+   - create a fresh **App Store provisioning profile**
+3. The build is signed **manually** with that certificate and profile.
+
+Xcode's automatic "cloud signing" is not used. It needs an Admin API key, which is why the first runs failed with "Cloud signing permission error".
 
 Run it from **Actions → "TestFlight (iOS spike)" → Run workflow**. A build reaches the TestFlight app about 10–30 minutes after the run finishes, once Apple has processed it.
 
@@ -88,7 +96,9 @@ Every run gets a new build number (the run number), so you can re-run it as ofte
 | `Missing: ASC_KEY_ID …` | Run `tool/setup_test_distribution.sh --ios`, or check the names (steps 1–2) |
 | "Cloud signing permission error" | The certificate secrets are missing, so Xcode tried cloud signing. Run `tool/setup_test_distribution.sh --ios` with `IOS_CERTIFICATE_P12_PATH` set |
 | "holds no Apple Distribution identity" | The `.p12` is a development certificate, or it was exported without its private key. Export the **Apple Distribution** certificate *with* its key from Keychain Access |
-| "No profiles for 'com.mohager.oespike' were found" | The key couldn't create the App Store profile. Check step 3 (App ID registered) and that the key can manage profiles |
+| "No profiles for 'com.mohager.oespike' were found" | Fixed by the profile step: the build now uses an API-created profile. If you see it again, read the "Create the App Store profile" step's output |
+| App Store Connect: "bundle ID … is not registered" / "Hotspot capability is off" | The key may not change identifiers. Do step 3 by hand, then rerun |
+| App Store Connect: "certificate is not among this team's distribution certificates" | The `.p12` is revoked or from another team. Export the current Apple Distribution certificate, then run `tool/setup_test_distribution.sh --ios` again |
 | "No suitable application records were found" | Step 4: the app record doesn't exist, or its bundle ID differs from `SPIKE_APP_ID` |
 | Provisioning error mentioning Hotspot | Step 3: enable the Hotspot capability on the App ID |
 | Build uploaded but not in TestFlight | Wait for Apple's processing email; check the TestFlight tab for "Missing compliance" (shouldn't happen: the app declares `ITSAppUsesNonExemptEncryption = false`) |

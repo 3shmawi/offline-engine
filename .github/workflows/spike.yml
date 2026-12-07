@@ -149,7 +149,7 @@ jobs:
       - name: pytest (harness + wire protocol reference)
         run: |
           python3 -m pip install --quiet pytest==8.4.2 cryptography==46.0.3
-          python3 -m pytest -q tools/harness spec/reference
+          python3 -m pytest -q tools/harness spec/reference tool/ci
       - name: Vectors are up to date
         run: |
           python3 spec/reference/gen_vectors.py

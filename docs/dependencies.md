@@ -18,6 +18,7 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | Apple frameworks: CoreBluetooth, Network, NetworkExtension, AVFoundation, SwiftUI | iOS 16+ SDK | Apple SDK | iOS spike | `NEHotspotConfiguration` needs the Hotspot Configuration entitlement |
 | Python 3 + pytest | 3.x / 8.4.2 | PSF / MIT | log analysis and its tests | no runtime dependencies |
 | TestFlight upload | Xcode on `macos-latest` | Apple | `xcodebuild archive` / `-exportArchive` with `destination: upload` and API-key cloud signing (`-allowProvisioningUpdates -authenticationKey*`) | `docs/testflight.md`; same secret names as flutter-project-kit; `tool/setup_test_distribution.sh` uploads them from `~/.app-secrets/shared.env` (written fresh, not copied from the Kit) |
+| `tool/ci/asc_profile.py` | stdlib + `cryptography` 46.0.3 | Apache-2.0 OR BSD-3-Clause | creates the App Store profile via the App Store Connect API (ES256 JWT); CI only | tests: `tool/ci/test_asc_profile.py` (fake API) |
 | Play internal-testing upload | `r0adkll/upload-google-play` v1.1.5, pinned `e738b9dd8f2476ea806d921b64aacd24f34515a5` | MIT | `.github/workflows/play-internal.yml` | same pin as flutter-project-kit; `docs/play-internal.md` |
 | GitHub Actions | pinned to commit SHAs (same pins as `flutter-project-kit` at `d78e6ac`) | MIT | CI | checkout v7.0.1, setup-java v6.1.0, upload-artifact v7.0.2 |
 | gitleaks (Docker) | v8.30.1 | MIT | CI secrets scan | |
