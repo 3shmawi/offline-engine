@@ -6,7 +6,7 @@ This is the procedure for gates **G1** (cross-platform link) and **G2** (8-devic
 
 The fastest way to answer the first question: **can these two phones talk at all?**
 
-1. Install both apps (`spikes/README.md`). Open them once and allow every permission.
+1. Install both apps: the Android APK from a green CI run; the iPhone app through TestFlight ([docs/testflight.md](testflight.md)) or Xcode (`spikes/README.md`). Open them once and allow every permission.
 2. Put the phones about 1 m apart, Bluetooth on.
 3. **Bluetooth:** tap **Quick test: Bluetooth** on the Android phone, then **Quick test: Bluetooth** on the iPhone.
 4. Wait 3 minutes. Both phones stop by themselves and show **✅ PASS** or **❌ FAIL** with the reasons. You may lock the phones during the test.
