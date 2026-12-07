@@ -1,6 +1,6 @@
 # TestFlight for the iOS spike app
 
-The workflow `.github/workflows/testflight.yml` builds `spikes/ios-spike`, signs it and uploads it to TestFlight. There is no Mac on your side and no certificates to export: signing is **Xcode cloud-managed signing driven by your App Store Connect API key**.
+The workflow `.github/workflows/testflight.yml` builds `spikes/ios-spike`, signs it and uploads it to TestFlight. There is no Mac on your side. Signing works **like your flutter-project-kit apps**: your **Apple Distribution certificate** (`.p12`) is imported into a temporary keychain on the runner, and your App Store Connect API key creates the App Store provisioning profile.
 
 Run it from **Actions → "TestFlight (iOS spike)" → Run workflow**. A build reaches the TestFlight app about 10–30 minutes after the run finishes, once Apple has processed it.
 
@@ -10,7 +10,7 @@ The test apps' ID on both platforms is **`com.mohager.oespike`** (the Android `a
 
 ### 1–2. Secrets and variables: run the script (recommended)
 
-On your Mac, the script uploads everything from the same `~/.app-secrets/shared.env` your flutter-project-kit apps use: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_PATH`.
+On your Mac, the script uploads everything from the same `~/.app-secrets/shared.env` your flutter-project-kit apps use: `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_PATH`, `IOS_CERTIFICATE_P12_PATH`, `IOS_CERTIFICATE_PASSWORD`.
 
 ```bash
 gh repo clone 3shmawi/offline-engine && cd offline-engine
@@ -27,11 +27,11 @@ tool/setup_test_distribution.sh --ios
 Leave out `--ios` to set up [Play internal testing](play-internal.md) at the same time.
 
 - `--dry-run` checks every value and uploads nothing.
-- The real run sets 3 **secrets** (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`) and 2 **variables** (`APPLE_TEAM_ID`, `SPIKE_APP_ID = com.mohager.oespike`, shared with Android).
+- The real run sets 5 **secrets** (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`, `IOS_CERTIFICATE_P12_BASE64`, `IOS_CERTIFICATE_PASSWORD`) and 2 **variables** (`APPLE_TEAM_ID`, `SPIKE_APP_ID = com.mohager.oespike`, shared with Android).
 - It never prints secret values. It needs `gh auth login`.
 - To use another bundle ID, put `SPIKE_APP_ID=...` in `~/.app-secrets/apps/offline-engine/app.env`.
 
-**Key role:** cloud-managed signing has to create a distribution certificate, which needs an App Store Connect API key with the **Admin** role. If your existing key is "App Manager", create an Admin key, point `ASC_KEY_*` at it, and run the script again.
+**Certificate:** the script checks that the `.p12` is an **Apple Distribution** certificate and opens with your password. Without a certificate, Xcode would have to create one in the cloud, which needs an Admin API key. That was the first run's "Cloud signing permission error".
 
 <details>
 <summary>Without the script: set them by hand</summary>
@@ -43,6 +43,8 @@ In GitHub, go to **3shmawi/offline-engine → Settings → Secrets and variables
 | Secret | `ASC_KEY_ID` | the key's ID, 10 characters |
 | Secret | `ASC_ISSUER_ID` | the issuer ID (App Store Connect → Users and Access → Integrations) |
 | Secret | `ASC_KEY_P8_BASE64` | `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy`, then paste |
+| Secret | `IOS_CERTIFICATE_P12_BASE64` | `base64 -i ios_distribution.p12 \| pbcopy`, then paste |
+| Secret | `IOS_CERTIFICATE_PASSWORD` | the `.p12` password |
 | Variable | `APPLE_TEAM_ID` | your 10-character Team ID |
 | Variable | `SPIKE_APP_ID` | `com.mohager.oespike` |
 
@@ -84,13 +86,15 @@ Every run gets a new build number (the run number), so you can re-run it as ofte
 | Error in the run | Fix |
 |---|---|
 | `Missing: ASC_KEY_ID …` | Run `tool/setup_test_distribution.sh --ios`, or check the names (steps 1–2) |
-| "Cloud signing permission error" / cannot create a distribution certificate | The key needs the **Admin** role (step 1). The Account Holder may also need to accept new agreements in App Store Connect |
+| "Cloud signing permission error" | The certificate secrets are missing, so Xcode tried cloud signing. Run `tool/setup_test_distribution.sh --ios` with `IOS_CERTIFICATE_P12_PATH` set |
+| "holds no Apple Distribution identity" | The `.p12` is a development certificate, or it was exported without its private key. Export the **Apple Distribution** certificate *with* its key from Keychain Access |
+| "No profiles for 'com.mohager.oespike' were found" | The key couldn't create the App Store profile. Check step 3 (App ID registered) and that the key can manage profiles |
 | "No suitable application records were found" | Step 4: the app record doesn't exist, or its bundle ID differs from `SPIKE_APP_ID` |
 | Provisioning error mentioning Hotspot | Step 3: enable the Hotspot capability on the App ID |
 | Build uploaded but not in TestFlight | Wait for Apple's processing email; check the TestFlight tab for "Missing compliance" (shouldn't happen: the app declares `ITSAppUsesNonExemptEncryption = false`) |
 
 ## Security notes
 
-- The `.p8` key reaches the runner only through `env:`. It is written with `umask 077` to the runner's temp folder and deleted in an `always()` step. GitHub masks secret values in logs.
+- The `.p8` key and the `.p12` reach the runner only through `env:`. They are written with `umask 077` to the runner's temp folder. The `.p12` goes into a temporary keychain with a random, masked password, and is deleted right after import. The key and the keychain are deleted in an `always()` step. GitHub masks secret values in logs.
 - The workflow only runs by hand (`workflow_dispatch`), with read-only repository permissions, and its actions are pinned to commit SHAs. `zizmor 1.31.1` reports no findings.
 - **Export compliance:** the spike app declares no non-exempt encryption. That's true today: probe packets are unencrypted and only OS crypto is used. **Revisit this before any app ships the engine's ChaCha20-Poly1305** (assessment, Deliverable 3, conflict 2).

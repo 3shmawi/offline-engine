@@ -27,6 +27,11 @@ jobs:
       ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+      # Your Apple Distribution certificate, as in flutter-project-kit. With it, Xcode signs
+      # locally and the API key only has to create the App Store profile; without it, Xcode
+      # needs cloud signing, which requires an Admin API key ("Cloud signing permission error").
+      P12_BASE64: ${{ secrets.IOS_CERTIFICATE_P12_BASE64 }}
+      P12_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
       APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
       IOS_BUNDLE_ID: ${{ vars.SPIKE_APP_ID }}
       BUILD_NUMBER: ${{ github.run_number }}
@@ -38,11 +43,11 @@ jobs:
       - name: Check setup
         run: |
           missing=""
-          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 APPLE_TEAM_ID IOS_BUNDLE_ID; do
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 P12_BASE64 P12_PASSWORD APPLE_TEAM_ID IOS_BUNDLE_ID; do
             [ -n "${!v}" ] || missing="$missing $v"
           done
           if [ -n "$missing" ]; then
-            echo "::error::Missing:$missing. Run tool/setup_test_distribution.sh (see docs/testflight.md)."
+            echo "::error::Missing:$missing. Run tool/setup_test_distribution.sh --ios (see docs/testflight.md). P12_* = IOS_CERTIFICATE_P12_BASE64 / IOS_CERTIFICATE_PASSWORD."
             exit 1
           fi
           xcodebuild -version
@@ -52,6 +57,26 @@ jobs:
           umask 077
           printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
           test -s "$RUNNER_TEMP/AuthKey.p8"
+
+      - name: Import your distribution certificate (temporary keychain)
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          kc_pass="$(openssl rand -hex 16)"
+          echo "::add-mask::$kc_pass"
+          security create-keychain -p "$kc_pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$kc_pass" "$keychain"
+          ( umask 077; printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/dist.p12" )
+          security import "$RUNNER_TEMP/dist.p12" -k "$keychain" -P "$P12_PASSWORD" -f pkcs12 \
+            -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/xcodebuild >/dev/null
+          rm -f "$RUNNER_TEMP/dist.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pass" "$keychain" >/dev/null
+          # Put it first in the search list so Xcode finds the identity.
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          echo "Signing identities:"
+          security find-identity -v -p codesigning "$keychain" | sed -E 's/[0-9A-F]{40}/<sha1>/'
+          security find-identity -v -p codesigning "$keychain" | grep -qE "(Apple|iPhone) Distribution" \
+            || { echo "::error::IOS_CERTIFICATE_P12_BASE64 holds no Apple Distribution identity."; exit 1; }
 
       - name: Generate the Xcode project
         run: |
@@ -106,6 +131,8 @@ jobs:
           echo "### Uploaded build $BUILD_NUMBER of $IOS_BUNDLE_ID to TestFlight" >> "$GITHUB_STEP_SUMMARY"
           echo "Apple processes it in ~10–30 minutes; it then appears in the TestFlight app for internal testers." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Delete the API key
+      - name: Delete the API key and the keychain
         if: always()
-        run: rm -f "$RUNNER_TEMP/AuthKey.p8"
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/dist.p12"
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
