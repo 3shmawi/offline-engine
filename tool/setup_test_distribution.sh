@@ -4,6 +4,8 @@
 #
 #   TestFlight (.github/workflows/testflight.yml)
 #     secrets:   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8_BASE64     ← shared.env (ASC_*, ASC_KEY_P8_PATH)
+#                IOS_CERTIFICATE_P12_BASE64, IOS_CERTIFICATE_PASSWORD
+#                                                                ← shared.env (IOS_CERTIFICATE_P12_PATH, _PASSWORD)
 #     variable:  APPLE_TEAM_ID                                   ← shared.env
 #   Play internal testing (.github/workflows/play-internal.yml)
 #     secrets:   ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS,
@@ -82,6 +84,22 @@ if [ "$DO_IOS" = 1 ]; then
     check ASC_KEY_ID "${ASC_KEY_ID:-}" '^[A-Z0-9]{10}$' "missing or not 10 characters"
     check ASC_ISSUER_ID "${ASC_ISSUER_ID:-}" '^[0-9a-fA-F-]{36}$' "missing or not a UUID"
     if [ -f "$P8" ] && grep -q "BEGIN PRIVATE KEY" "$P8"; then green "✓ ASC_KEY_P8_PATH"; else red "✗ ASC_KEY_P8_PATH must point to your AuthKey_XXXXXXXXXX.p8"; ok=0; fi
+    P12="$(expand "${IOS_CERTIFICATE_P12_PATH:-}")"
+    if [ ! -f "$P12" ]; then
+        red "✗ IOS_CERTIFICATE_P12_PATH must point to your Apple Distribution certificate (.p12)"; ok=0
+    else
+        export IOS_CERTIFICATE_PASSWORD="${IOS_CERTIFICATE_PASSWORD:-}"
+        subject="$( { openssl pkcs12 -in "$P12" -nokeys -clcerts -passin env:IOS_CERTIFICATE_PASSWORD 2>/dev/null \
+            || openssl pkcs12 -legacy -in "$P12" -nokeys -clcerts -passin env:IOS_CERTIFICATE_PASSWORD 2>/dev/null; } \
+            | openssl x509 -noout -subject 2>/dev/null || true)"
+        if [[ "$subject" =~ (Apple|iPhone)\ Distribution ]]; then
+            green "✓ IOS_CERTIFICATE_P12_PATH (Apple Distribution, opens with IOS_CERTIFICATE_PASSWORD)"
+        elif [ -n "$subject" ]; then
+            red "✗ IOS_CERTIFICATE_P12_PATH is not an Apple Distribution certificate ($subject)"; ok=0
+        else
+            red "✗ IOS_CERTIFICATE_P12_PATH does not open with IOS_CERTIFICATE_PASSWORD"; ok=0
+        fi
+    fi
 fi
 
 if [ "$DO_ANDROID" = 1 ]; then
@@ -108,7 +126,7 @@ fi
 
 if [ "$DRY_RUN" = 1 ]; then
     step "Dry run: would set in $REPO"
-    [ "$DO_IOS" = 1 ] && echo "  TestFlight:  secrets ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64; variable APPLE_TEAM_ID"
+    [ "$DO_IOS" = 1 ] && echo "  TestFlight:  secrets ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8_BASE64 IOS_CERTIFICATE_P12_BASE64 IOS_CERTIFICATE_PASSWORD; variable APPLE_TEAM_ID"
     [ "$DO_ANDROID" = 1 ] && echo "  Play:        secrets ANDROID_KEYSTORE_BASE64 ANDROID_KEY_ALIAS ANDROID_STORE_PASSWORD ANDROID_KEY_PASSWORD PLAY_SERVICE_ACCOUNT_JSON"
     echo "  both:        variable SPIKE_APP_ID=$SPIKE_APP_ID"
     exit 0
@@ -163,6 +181,8 @@ if [ "$DO_IOS" = 1 ]; then
     retry ASC_KEY_ID set_secret ASC_KEY_ID "$ASC_KEY_ID"
     retry ASC_ISSUER_ID set_secret ASC_ISSUER_ID "$ASC_ISSUER_ID"
     retry ASC_KEY_P8_BASE64 set_secret ASC_KEY_P8_BASE64 "$(base64 < "$P8" | tr -d '\n')"
+    retry IOS_CERTIFICATE_P12_BASE64 set_secret IOS_CERTIFICATE_P12_BASE64 "$(base64 < "$P12" | tr -d '\n')"
+    retry IOS_CERTIFICATE_PASSWORD set_secret IOS_CERTIFICATE_PASSWORD "$IOS_CERTIFICATE_PASSWORD"
     retry APPLE_TEAM_ID set_var APPLE_TEAM_ID "$APPLE_TEAM_ID"
 fi
 if [ "$DO_ANDROID" = 1 ]; then
