@@ -17,17 +17,19 @@ gh repo clone 3shmawi/offline-engine && cd offline-engine
 ```
 
 ```bash
-tool/setup_testflight.sh --dry-run
+tool/setup_test_distribution.sh --ios --dry-run
 ```
 
 ```bash
-tool/setup_testflight.sh
+tool/setup_test_distribution.sh --ios
 ```
 
+Leave out `--ios` to set up [Play internal testing](play-internal.md) at the same time.
+
 - `--dry-run` checks every value and uploads nothing.
-- The real run sets 3 **secrets** (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`) and 2 **variables** (`APPLE_TEAM_ID`, `IOS_SPIKE_BUNDLE_ID = com.mohager.oespike`).
+- The real run sets 3 **secrets** (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8_BASE64`) and 2 **variables** (`APPLE_TEAM_ID`, `SPIKE_APP_ID = com.mohager.oespike`, shared with Android).
 - It never prints secret values. It needs `gh auth login`.
-- To use another bundle ID, put `IOS_SPIKE_BUNDLE_ID=...` in `~/.app-secrets/apps/offline-engine/app.env`.
+- To use another bundle ID, put `SPIKE_APP_ID=...` in `~/.app-secrets/apps/offline-engine/app.env`.
 
 **Key role:** cloud-managed signing has to create a distribution certificate, which needs an App Store Connect API key with the **Admin** role. If your existing key is "App Manager", create an Admin key, point `ASC_KEY_*` at it, and run the script again.
 
@@ -42,7 +44,7 @@ In GitHub, go to **3shmawi/offline-engine → Settings → Secrets and variables
 | Secret | `ASC_ISSUER_ID` | the issuer ID (App Store Connect → Users and Access → Integrations) |
 | Secret | `ASC_KEY_P8_BASE64` | `base64 -i AuthKey_XXXXXXXXXX.p8 \| pbcopy`, then paste |
 | Variable | `APPLE_TEAM_ID` | your 10-character Team ID |
-| Variable | `IOS_SPIKE_BUNDLE_ID` | `com.mohager.oespike` |
+| Variable | `SPIKE_APP_ID` | `com.mohager.oespike` |
 
 </details>
 
@@ -81,9 +83,9 @@ Every run gets a new build number (the run number), so you can re-run it as ofte
 
 | Error in the run | Fix |
 |---|---|
-| `Missing: ASC_KEY_ID …` | Run `tool/setup_testflight.sh`, or check the names (steps 1–2) |
+| `Missing: ASC_KEY_ID …` | Run `tool/setup_test_distribution.sh --ios`, or check the names (steps 1–2) |
 | "Cloud signing permission error" / cannot create a distribution certificate | The key needs the **Admin** role (step 1). The Account Holder may also need to accept new agreements in App Store Connect |
-| "No suitable application records were found" | Step 4: the app record doesn't exist, or its bundle ID differs from `IOS_SPIKE_BUNDLE_ID` |
+| "No suitable application records were found" | Step 4: the app record doesn't exist, or its bundle ID differs from `SPIKE_APP_ID` |
 | Provisioning error mentioning Hotspot | Step 3: enable the Hotspot capability on the App ID |
 | Build uploaded but not in TestFlight | Wait for Apple's processing email; check the TestFlight tab for "Missing compliance" (shouldn't happen: the app declares `ITSAppUsesNonExemptEncryption = false`) |
 

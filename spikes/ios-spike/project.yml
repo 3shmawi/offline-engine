@@ -16,7 +16,7 @@ targets:
       - package: SpikeCore
     settings:
       base:
-        # Same ID as the Android app. CI's TestFlight run overrides it from vars.IOS_SPIKE_BUNDLE_ID.
+        # Same ID as the Android app. CI's TestFlight run overrides it from vars.SPIKE_APP_ID.
         PRODUCT_BUNDLE_IDENTIFIER: com.mohager.oespike
         MARKETING_VERSION: 0.1.0
         CURRENT_PROJECT_VERSION: 1
