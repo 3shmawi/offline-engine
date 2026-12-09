@@ -29,7 +29,7 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 |---|---|---|
 | Android ↔ Android | BLE L2CAP / Wi-Fi hotspot | UNVERIFIED |
 | iPhone ↔ iPhone | BLE L2CAP / Network framework P2P | UNVERIFIED |
-| Android ↔ iPhone | BLE L2CAP / Android local-only hotspot | UNVERIFIED |
+| Android ↔ iPhone | BLE L2CAP / Android local-only hotspot | **BLE link verified** (2026-12-09); voice load one way pending a fix; Wi-Fi UNVERIFIED |
 | 8 mixed devices | chosen at Gate G1 | UNVERIFIED |
 | Voice, headset, screen locked | — | UNVERIFIED |
 
