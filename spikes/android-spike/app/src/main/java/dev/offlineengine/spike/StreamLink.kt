@@ -20,14 +20,31 @@ class StreamLink(
     private val resource: Closeable,
     private val onPacket: (StreamLink, ByteArray) -> Unit,
     private val onClosed: (StreamLink, String) -> Unit,
+    /** Largest single write; BLE: BluetoothSocket.maxTransmitPacketSize. */
+    private val maxWriteBytes: Int = DEFAULT_MAX_WRITE,
 ) : Link {
     private val queue = ArrayBlockingQueue<ByteArray>(QUEUE_CAPACITY)
     private val open = AtomicBoolean(true)
     val drops = AtomicLong()
+    /** Write calls made and frames sent, to see the batching at work in diagnostics. */
+    val writes = AtomicLong()
+    val framesSent = AtomicLong()
 
     private val writer = thread(name = "tx-$id", isDaemon = true) {
         try {
-            while (open.get()) Framing.write(output, queue.take())
+            val pending = ArrayList<ByteArray>(QUEUE_CAPACITY)
+            while (open.get()) {
+                pending.clear()
+                pending += queue.take() // wait for the first frame…
+                queue.drainTo(pending) // …then take everything else already waiting
+                val frames = pending.map(Framing::frame)
+                for (chunk in Framing.batch(frames, maxWriteBytes)) {
+                    output.write(chunk)
+                    writes.incrementAndGet()
+                }
+                output.flush()
+                framesSent.addAndGet(frames.size.toLong())
+            }
         } catch (e: InterruptedException) {
             // closing
         } catch (e: Exception) {
@@ -58,5 +75,6 @@ class StreamLink(
     companion object {
         /** ~1 s of voice at 50 packets/s. */
         const val QUEUE_CAPACITY = 50
+        const val DEFAULT_MAX_WRITE = 512
     }
 }

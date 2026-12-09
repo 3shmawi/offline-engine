@@ -80,6 +80,7 @@ class BleHost(
                 input = socket.inputStream,
                 output = socket.outputStream,
                 resource = socket,
+                maxWriteBytes = socket.maxTransmitPacketSize.takeIf { it in 64..65535 } ?: StreamLink.DEFAULT_MAX_WRITE,
                 onPacket = { l, bytes -> node.onReceive(l, bytes) },
                 onClosed = { l, reason ->
                     links.remove(l.id)
@@ -163,6 +164,8 @@ class BleHost(
 
     override fun status(): String {
         val drops = links.values.sumOf { it.drops.get() }
-        return "BLE host psm=$psm adv=$advertising members=${links.size} queueDrops=$drops"
+        val frames = links.values.sumOf { it.framesSent.get() }
+        val writes = links.values.sumOf { it.writes.get() }.coerceAtLeast(1)
+        return "BLE host psm=$psm adv=$advertising members=${links.size} queueDrops=$drops frames/write=%.1f".format(frames.toDouble() / writes)
     }
 }

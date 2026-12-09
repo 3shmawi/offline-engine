@@ -1,0 +1,9 @@
+ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,sent,echo_recv,rtt_p50_ms,rtt_p95_ms,rtt_max_ms,echo_loss_pct,fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load
+2026-12-09T10:39:28.940996Z,1.034,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:29.931579Z,2.025,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:30.930657Z,3.024,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:31.931245Z,4.024,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:32.932464Z,5.026,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:33.930532Z,6.024,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:34.930752Z,7.024,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:39:35.931772Z,8.025,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0

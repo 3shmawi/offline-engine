@@ -1,0 +1,14 @@
+ts_iso,elapsed_s,event,detail
+2026-12-09T10:40:49.197017Z,0.035,start,node=08b3231a BLE HOST pkt=70 rate=50 sending=true headset=true device=CPH2565 android=35
+2026-12-09T10:40:49.566603Z,0.405,headset_load,started route=type=1 name=CPH2565
+2026-12-09T10:40:49.573442Z,0.412,l2cap_listening,psm=130
+2026-12-09T10:40:49.589912Z,0.429,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-09T10:40:49.639805Z,0.478,advertising,started
+2026-12-09T10:40:50.585687Z,1.424,app_state,foreground
+2026-12-09T10:40:57.235172Z,8.074,gatt_state,IPHONE-BLE-ADDR state=0 status=0
+2026-12-09T10:40:59.799321Z,10.638,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-09T10:41:00.663793Z,11.502,peer_connected,ble:IPHONE-BLE-ADDR
+2026-12-09T10:41:12.925704Z,23.764,peer_disconnected,ble:IPHONE-BLE-ADDR
+2026-12-09T10:41:12.926194Z,23.765,link_closed,ble:IPHONE-BLE-ADDR stopped
+2026-12-09T10:41:12.980740Z,23.819,headset_load,stopped
+2026-12-09T10:41:12.981010Z,23.819,stop,

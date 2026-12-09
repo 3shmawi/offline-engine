@@ -26,6 +26,27 @@ object Framing {
         out.flush()
     }
 
+    /**
+     * Packs already-framed packets into as few writes as possible, each at most [maxBytes]
+     * (a single frame larger than that is written alone). Fewer, fuller writes cost far less
+     * than one Bluetooth SDU per 70-byte packet: the first real Android→iPhone test saturated
+     * at ~35 packets/s writing them one by one. Receivers read a byte stream, so batching
+     * changes nothing on the wire format.
+     */
+    fun batch(frames: List<ByteArray>, maxBytes: Int): List<ByteArray> {
+        val out = ArrayList<ByteArray>()
+        var cur = java.io.ByteArrayOutputStream()
+        for (f in frames) {
+            if (cur.size() > 0 && cur.size() + f.size > maxBytes) {
+                out += cur.toByteArray()
+                cur = java.io.ByteArrayOutputStream()
+            }
+            cur.write(f)
+        }
+        if (cur.size() > 0) out += cur.toByteArray()
+        return out
+    }
+
     /** Blocks until one full frame is read. Throws [EOFException] when the stream ends. */
     fun read(input: InputStream): ByteArray {
         val data = if (input is DataInputStream) input else DataInputStream(input)

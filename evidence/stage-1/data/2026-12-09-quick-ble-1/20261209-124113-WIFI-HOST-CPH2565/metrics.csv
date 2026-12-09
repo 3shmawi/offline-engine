@@ -1,0 +1,3 @@
+ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,sent,echo_recv,rtt_p50_ms,rtt_p95_ms,rtt_max_ms,echo_loss_pct,fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load
+2026-12-09T10:41:14.017122Z,1.033,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
+2026-12-09T10:41:15.015915Z,2.031,android,OPPO CPH2565,wifi,host,foreground,0,0,0,,,,,0,,,0,0,,95,0
