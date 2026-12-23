@@ -6,7 +6,7 @@ import org.junit.Test
 
 class QuickSummaryTest {
     private fun snap(sent: Int = 50, echo: Int = 50, loss: Double? = 0.0, p95: Double? = 40.0, rx: Long = 4600) =
-        Snapshot(sent, echo, 20.0, p95, p95, loss, 0, null, null, rx, 4600)
+        Snapshot(sent, echo, 20.0, p95, p95, loss, 0, null, null, rx, 4600, List(if (p95 == null) 0 else echo) { p95!! })
 
     @Test
     fun `good run passes`() {
@@ -63,6 +63,24 @@ class QuickSummaryTest {
         val r = q.result()
         assertTrue(r.text(), r.pass)
         assertTrue(r.text().contains("silent for the last 16 s"))
+    }
+
+    @Test
+    fun `p95 covers all packets, not the per-second p95s`() {
+        val q = QuickSummary()
+        // 10 % of the seconds have 3 slow packets of 50: 0.6 % of all packets.
+        repeat(162) { q.add(snap(p95 = 120.0), peers = 1) }
+        repeat(18) { q.add(snap(p95 = 160.0).copy(rttsMs = List(47) { 80.0 } + List(3) { 160.0 }), peers = 1) }
+        val r = q.result()
+        assertTrue(r.text(), r.pass)
+        assertTrue(r.text().contains("round trip p95: 120 ms"))
+    }
+
+    @Test
+    fun `more than 5 percent slow packets fail`() {
+        val q = QuickSummary()
+        repeat(180) { q.add(snap().copy(rttsMs = List(47) { 80.0 } + List(3) { 150.2 }), peers = 1) }
+        assertTrue(q.result().text().contains("round trip p95 151 ms (target"))
     }
 
     @Test

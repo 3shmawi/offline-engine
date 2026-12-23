@@ -1,0 +1,20 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T19:38:47.523Z,0.018,start,"node=aa04e9d4 BLE L2CAP member pkt=70 rate=50 sending=true audio=true device=iPhone14,5 ios=27.2"
+2026-12-23T19:38:47.794Z,0.288,headset_load,started route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T19:38:47.805Z,0.299,route_change,reason=3 route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T19:38:47.834Z,0.328,ble_state,5
+2026-12-23T19:38:47.834Z,0.328,scan_start,attempt=1
+2026-12-23T19:38:48.795Z,1.290,app_state,foreground
+2026-12-23T19:38:49.835Z,2.330,host_found,D2A99778 rssi=-47
+2026-12-23T19:38:50.068Z,2.563,gatt_state,connected
+2026-12-23T19:38:50.960Z,3.454,host_info,3a4c0df9|android|CPH2565
+2026-12-23T19:38:51.084Z,3.578,l2cap_open,psm=130
+2026-12-23T19:38:51.084Z,3.579,host_identified,3a4c0df9
+2026-12-23T19:38:51.084Z,3.579,peer_connected,ble:D2A99778
+2026-12-23T19:40:01.796Z,74.290,app_state,locked
+2026-12-23T19:41:44.722Z,177.215,peer_disconnected,ble:D2A99778
+2026-12-23T19:41:44.725Z,177.219,member_reset,link closed: stream ended
+2026-12-23T19:41:45.737Z,178.230,scan_start,attempt=2
+2026-12-23T19:41:47.801Z,180.294,quick_result,"✅ PASS |  | connected after: 4 s | connected: 98% of the time | packets sent: 8682, came back: 8678 | loss: 0.00% | round trip p95: 149 ms"
+2026-12-23T19:41:48.034Z,180.527,headset_load,stopped
+2026-12-23T19:41:48.034Z,180.527,stop,
