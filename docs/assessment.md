@@ -24,14 +24,14 @@ We have run **no** device experiments. Every performance number below is a targe
 
 The idea is technically possible, but it is harder and narrower than the brief assumes. The commercial case for an intercom app is modest, and the case for a standalone SDK is weak today.
 
-The project is worth a **bounded experiment** because nobody I found offers what we would build:
+The project is worth a **bounded experiment** because nobody I found offers a **proven, clear-sounding and reusable** version of this (corrected 2026-12-24: Murmur offers the feature itself):
 
 > Real-time group voice between **mixed Android and iPhone** devices, with **no internet and no extra hardware**, that keeps working with the **screen locked** and a **Bluetooth headset** connected.
 
-- **Murmur** shows the iOS half is possible: BLE mesh voice for up to 16 people, with hands-free kit support [CLAIM]. It is **iOS-only** and has a tiny user base (3.8★ from 16 ratings).
+- **Murmur** offers BLE mesh voice for up to 16 people, with hands-free kit support [CLAIM]. **Corrected 2026-12-24:** it is on **Android too** and its listing claims cross-platform calls (Google Play: 10K+ downloads, 4.8★ from 50 reviews). The owner used it between an iPhone and an Android phone. This removes our "only one on both platforms" advantage; see `docs/voice-quality-research.md`.
 - **Ditto, Bridgefy and bitchat** show cross-platform offline *data* works over BLE. None of them do real-time voice.
 
-That gap is real. It also exists for a reason: the platforms make it hard.
+The remaining gap is quality, reliability and reuse. It exists for a reason: the platforms make it hard.
 
 ### The five facts that shape everything
 
@@ -66,7 +66,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 |---|---|---|
 | Group voice for riders, long range | Cardo DMC / Sena Mesh hardware: about $350–500 per rider, up to 15 riders, km-scale range | Costs money and needs hardware on every helmet |
 | Group voice with cellular coverage | Zello, Sena RideConnected, Cardo app, WhatsApp/Discord, Uniq Intercom (WebRTC) | Needs internet |
-| Offline voice on **iOS only** | Murmur (BLE mesh, 16 people) | No Android |
+| Offline voice, iOS and Android | Murmur (BLE mesh, 16 people) — corrected 2026-12-24 | Voice was noisy and hard to understand on the owner's one test ride; no SDK found |
 | Offline voice, unclear platforms | EmCon, AirTalkie, Walkie Talkie Offline, DirectTalk, bitTalk | Mostly single-platform or unproven. EmCon claims split-and-rejoin |
 | Offline cross-platform **data/messaging** | bitchat (public domain, BLE mesh, iOS↔Android protocol-compatible), Bridgefy SDK (commercial), Ditto SDK (enterprise sync) | No real-time audio |
 | Same-platform P2P data | Nearby Connections (Android), Network framework / Multipeer (Apple) | Not cross-platform offline |
@@ -75,7 +75,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 
 ### What could set us apart (realistically)
 
-1. **Mixed Android/iPhone offline voice with no hardware.** This is the one true gap.
+1. **Clear, reliable mixed Android/iPhone offline voice with no hardware.** Corrected 2026-12-24: Murmur already offers mixed-platform voice, so the advantage has to be proven quality and reliability, plus a reusable engine.
 2. **Connectivity-agnostic voice.** This challenges one of your assumptions. A cyclist does not care whether audio goes over BLE, Wi-Fi or LTE; they care that it doesn't drop. Most group rides happen *with* some coverage. An intercom that uses **local radio when riders are close and a cellular relay when they spread out** beats both Murmur (offline only) and Zello (online only). The **engine** should stay offline-first. The **product** should not refuse internet when it is available. I recommend keeping cellular fallback out of the MVP but designing the transport interface so it can be added.
 3. **Works with the headsets cyclists already wear** (Shokz bone conduction, AirPods), compared against $400 helmet units.
 
@@ -95,7 +95,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 
 | Product | Platforms | iOS↔Android | Internet | Group size | Audio | Background | BT headset | Mesh | Status / licence | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [Murmur](https://apps.apple.com/app/id1468540385) | iOS 13+ | No (no Android build found) | No | 16 | Yes, BLE | Implied | Yes (hands-free kits) | Yes (BLE) | Commercial. Live, low traction | [CLAIM] store listing |
+| [Murmur](https://apps.apple.com/app/id1468540385) | iOS 13+, Android | Yes [CLAIM]; used by the owner (corrected 2026-12-24) | No | 16 | Yes, BLE | Implied | Yes (hands-free kits) | Yes (BLE) | Commercial. Live, low traction | [CLAIM] store listing |
 | [EmCon](https://www.producthunt.com/p/emcon) | Unclear | Unknown | Claims offline | Groups | PTT + voice detection | Unknown | Unknown | Split/rejoin claimed | Commercial, new | [CLAIM] |
 | [AirTalkie / Walkie Talkie Offline](https://apps.apple.com/us/app/-/id6755522390) | iOS (others unclear) | Unknown | No | Unknown | PTT | Unknown | Unknown | No | Commercial | [CLAIM] |
 | [bitTalk – Mesh Voice & Chat](https://apps.apple.com/us/app/-/id6749445251) | iOS | Unknown | No | Unknown | Yes | Unknown | Unknown | Claimed | Commercial, new | [CLAIM] |
