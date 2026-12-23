@@ -25,6 +25,21 @@ Supports `docs/research/2026-12-23-voice-quality.ar.md`. This is a **computer si
 
 `lib.py` expects the datasets under `data/` and the built tools under `dl/`; there is no download script. Order: `gen.py`, `opusbench.py`, then `wer.py FILE PART PARTS` (it appends, so delete old `*.w*` files first), `agg.py`, `export.py OUTDIR`. Needs numpy, scipy, soundfile, onnxruntime, numba, pystoi, speechmos, faster-whisper and jiwer.
 
+## Main results
+
+Mean over 24 sentences. Word accuracy / ESTOI. p-values are paired Wilcoxon tests, **not corrected** for the number of comparisons.
+
+| Condition | 0 dB | −10 dB | −20 dB |
+|---|---|---|---|
+| mSBC only | 84 % / 0.67 | 78 % / 0.48 | 50 % / 0.31 |
+| mSBC, then GTCRN | 79 % / 0.74 | 65 % / 0.54 (p = 0.0005) | 37 % / 0.33 (p = 0.008) |
+| mSBC, then DeepFilterNet3 | 82 % / 0.81 | 67 % / 0.65 (p = 0.004) | 31 % / 0.39 (p = 0.0002) |
+| RNNoise, mSBC, GTCRN | 79 % / 0.77 | 62 % / 0.60 (p = 0.0001) | 28 % / 0.40 (p = 0.0001) |
+
+- **Denoisers raised ESTOI but lowered word accuracy** at −10 and −20 dB. p-values are for word accuracy against mSBC only.
+- mSBC and CVSD on their own cost at most 2 points without wind.
+- At 20 % packet loss, deep PLC alone did not improve word accuracy (76 % against 80 %, p = 0.07). FEC with deep PLC reached 82 % and DRED 86 %.
+
 ## Limits
 
 - Speech and wind are mixed digitally. Real riders raise their voice, and real microphones overload in ways that additive mixing does not show.
