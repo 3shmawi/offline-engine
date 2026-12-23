@@ -1,0 +1,24 @@
+ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,sent,echo_recv,rtt_p50_ms,rtt_p95_ms,rtt_max_ms,echo_loss_pct,fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load
+2026-12-09T10:40:50.590289Z,1.429,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:51.586636Z,2.425,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:52.589154Z,3.428,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:53.587759Z,4.426,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:54.588741Z,5.427,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:55.589602Z,6.428,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:56.587006Z,7.426,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:57.589232Z,8.428,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:58.588197Z,9.427,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:40:59.589230Z,10.428,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:41:00.588095Z,11.427,android,OPPO CPH2565,ble,host,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-09T10:41:01.592351Z,12.431,android,OPPO CPH2565,ble,host,foreground,1,46,25,282.32,391.71,392.99,,34,0.00,11.00,2952,4012,,95,1
+2026-12-09T10:41:02.586273Z,13.425,android,OPPO CPH2565,ble,host,foreground,1,50,35,565.87,726.72,740.79,,50,0.00,15.24,4270,4600,,95,1
+2026-12-09T10:41:03.584232Z,14.423,android,OPPO CPH2565,ble,host,foreground,1,50,33,880.03,1036.10,1045.09,0.00,50,0.00,13.38,4226,4600,,95,1
+2026-12-09T10:41:04.587978Z,15.427,android,OPPO CPH2565,ble,host,foreground,1,50,32,1260.20,1385.11,1401.84,0.00,49,0.00,14.50,4134,4578,,95,1
+2026-12-09T10:41:05.591038Z,16.430,android,OPPO CPH2565,ble,host,foreground,1,50,33,1539.43,1728.11,1740.38,0.00,49,0.00,15.14,4156,4578,,95,1
+2026-12-09T10:41:06.586360Z,17.425,android,OPPO CPH2565,ble,host,foreground,1,50,32,1906.93,2077.79,2098.11,12.00,53,0.00,15.47,4414,4666,,95,1
+2026-12-09T10:41:07.591248Z,18.430,android,OPPO CPH2565,ble,host,foreground,1,50,28,2304.09,2407.61,2425.68,44.00,48,0.00,14.00,4108,4556,,95,1
+2026-12-09T10:41:08.586974Z,19.425,android,OPPO CPH2565,ble,host,foreground,1,50,10,2728.24,2782.08,2782.08,80.00,52,0.00,13.77,4344,4644,,95,1
+2026-12-09T10:41:09.590727Z,20.429,android,OPPO CPH2565,ble,host,foreground,1,50,0,,,,100.00,48,0.00,13.14,4086,4556,,95,1
+2026-12-09T10:41:10.590954Z,21.429,android,OPPO CPH2565,ble,host,foreground,1,50,0,,,,100.00,52,0.00,14.23,4344,4644,,95,1
+2026-12-09T10:41:11.586913Z,22.425,android,OPPO CPH2565,ble,host,foreground,1,50,0,,,,100.00,49,0.00,14.64,4090,4578,,95,1
+2026-12-09T10:41:12.591345Z,23.430,android,OPPO CPH2565,ble,host,foreground,1,50,0,,,,100.00,49,0.00,13.68,4156,4578,,95,1

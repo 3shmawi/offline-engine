@@ -1,0 +1,6 @@
+ts_iso,elapsed_s,event,detail
+2026-12-09T10:39:27.918832Z,0.012,start,node=a18e8e9f WIFI HOST pkt=70 rate=50 sending=true headset=false device=CPH2565 android=35
+2026-12-09T10:39:28.932571Z,1.026,app_state,foreground
+2026-12-09T10:39:29.737532Z,1.831,hotspot_started,ssid=AndroidShare_2567 ip=10.33.65.189 security=wpa2 candidates=[wlan1=10.33.65.189]
+2026-12-09T10:39:29.745026Z,1.838,error,BLE credential server: Bluetooth is off
+2026-12-09T10:39:36.144505Z,8.238,stop,

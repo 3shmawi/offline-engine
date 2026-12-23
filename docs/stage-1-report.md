@@ -16,10 +16,10 @@
 
 | Gate | Tests | Status | Evidence |
 |---|---|---|---|
-| G1 — cross-platform link | T1, T2, T3, T5 (locked, headset, 30 min) | **not run** | — |
+| G1 — cross-platform link | T1, T2, T3, T5 (locked, headset, 30 min) | **in progress**: Android↔iPhone BLE link **established**; voice-load T5 **failed** in one direction, fix pending re-test | [2026-12-09 quick BLE 1](../evidence/stage-1/2026-12-09-quick-ble-1.md) |
 | G2 — 8 devices | T4, T11 | **not run** | — |
 
-**Every platform claim stays UNVERIFIED** until `evidence/stage-1/` has records.
+**Verified on real phones** (2026-12-09): an Android (OPPO CPH2565, Android 15) host and an iPhone member discover each other and open a BLE L2CAP channel; iPhone → Android carries voice-like load with 0 % loss. **Not yet:** Android → iPhone at voice load (saturated; fix pending), Wi-Fi, locked screen, headsets, 8 devices, range.
 
 ## Decisions taken while open
 

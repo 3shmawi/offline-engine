@@ -1,0 +1,6 @@
+ts_iso,elapsed_s,event,detail
+2026-12-09T10:41:13.003319Z,0.019,start,node=6cc43d95 WIFI HOST pkt=70 rate=50 sending=true headset=false device=CPH2565 android=35
+2026-12-09T10:41:14.013911Z,1.030,app_state,foreground
+2026-12-09T10:41:14.884931Z,1.900,hotspot_started,ssid=AndroidShare_3621 ip=10.33.65.189 security=wpa2 candidates=[wlan1=10.33.65.189]
+2026-12-09T10:41:14.899005Z,1.914,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-09T10:41:14.925151Z,1.941,advertising,started
