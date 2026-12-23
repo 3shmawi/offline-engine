@@ -9,6 +9,7 @@ final class QuickSummaryTests: XCTestCase {
         s.echoLossPct = loss
         s.rttP95Ms = p95
         s.rxBytes = rx
+        s.rttsMs = p95.map { Array(repeating: $0, count: echo) } ?? []
         return s
     }
 
@@ -59,6 +60,24 @@ final class QuickSummaryTests: XCTestCase {
         for _ in 0..<16 { q.add(snap(echo: 0, loss: 100, p95: nil, rx: 0), peers: 1) }
         XCTAssertTrue(q.result().pass, q.result().text)
         XCTAssertTrue(q.result().text.contains("silent for the last 16 s"))
+    }
+
+    func testP95CoversAllPacketsNotPerSecondP95s() {
+        let q = QuickSummary()
+        var spiky = snap(p95: 160)
+        spiky.rttsMs = Array(repeating: 80, count: 47) + Array(repeating: 160, count: 3)
+        for _ in 0..<162 { q.add(snap(p95: 120), peers: 1) }
+        for _ in 0..<18 { q.add(spiky, peers: 1) }
+        XCTAssertTrue(q.result().pass, q.result().text)
+        XCTAssertTrue(q.result().text.contains("round trip p95: 120 ms"))
+    }
+
+    func testMoreThanFivePercentSlowPacketsFail() {
+        let q = QuickSummary()
+        var slow = snap()
+        slow.rttsMs = Array(repeating: 80, count: 47) + Array(repeating: 150.2, count: 3)
+        for _ in 0..<180 { q.add(slow, peers: 1) }
+        XCTAssertTrue(q.result().text.contains("round trip p95 151 ms (target"))
     }
 
     func testSilenceInTheMiddleOrALongDeadEndIsLoss() {

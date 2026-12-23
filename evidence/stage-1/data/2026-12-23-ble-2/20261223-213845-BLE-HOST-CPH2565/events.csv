@@ -1,0 +1,11 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T19:38:45.367598Z,0.021,start,node=3a4c0df9 BLE HOST pkt=70 rate=50 sending=true headset=false device=CPH2565 android=35
+2026-12-23T19:38:45.404502Z,0.058,l2cap_listening,psm=130
+2026-12-23T19:38:45.555376Z,0.208,advertising,started
+2026-12-23T19:38:46.448888Z,1.102,app_state,foreground
+2026-12-23T19:38:50.927557Z,5.581,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-23T19:38:51.825478Z,6.479,peer_connected,ble:IPHONE-BLE-ADDR
+2026-12-23T19:41:45.458765Z,180.112,quick_result,"❌ FAIL | round trip p95 151 ms (target < 150 ms) |  | connected after: 7 s (includes waiting for the other phone) | connected: 100% of the time | packets sent: 8681, came back: 8677 | loss: 0.00% | round trip p95: 151 ms"
+2026-12-23T19:41:45.471956Z,180.125,peer_disconnected,ble:IPHONE-BLE-ADDR
+2026-12-23T19:41:45.472317Z,180.125,link_closed,ble:IPHONE-BLE-ADDR stopped
+2026-12-23T19:41:45.477848Z,180.131,stop,

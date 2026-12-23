@@ -1,0 +1,21 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T19:47:56.269Z,0.019,start,"node=ebcbf92d BLE L2CAP member pkt=118 rate=25 sending=true audio=true device=iPhone14,5 ios=27.2"
+2026-12-23T19:47:56.475Z,0.225,headset_load,started route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T19:47:56.517Z,0.267,route_change,reason=3 route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T19:47:56.519Z,0.269,ble_state,5
+2026-12-23T19:47:56.519Z,0.269,scan_start,attempt=1
+2026-12-23T19:47:57.476Z,1.226,app_state,foreground
+2026-12-23T19:47:58.556Z,2.306,host_found,614F000C rssi=-55
+2026-12-23T19:47:58.783Z,2.533,gatt_state,connected
+2026-12-23T19:47:59.611Z,3.363,host_info,b145102a|android|CPH2565
+2026-12-23T19:47:59.769Z,3.519,l2cap_open,psm=131
+2026-12-23T19:47:59.769Z,3.519,peer_connected,ble:614F000C
+2026-12-23T19:47:59.769Z,3.519,host_identified,b145102a
+2026-12-23T19:48:30.476Z,34.226,app_state,locked
+2026-12-23T20:00:25.442Z,749.186,peer_disconnected,ble:614F000C
+2026-12-23T20:00:25.443Z,749.186,member_reset,link closed: stream error: The operation couldn’t be completed. Broken pipe
+2026-12-23T20:00:26.448Z,750.191,scan_start,attempt=2
+2026-12-23T20:00:51.484Z,775.228,app_state,background
+2026-12-23T20:00:52.483Z,776.226,app_state,foreground
+2026-12-23T20:01:07.003Z,790.747,headset_load,stopped
+2026-12-23T20:01:07.004Z,790.747,stop,
