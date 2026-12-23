@@ -5,8 +5,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class QuickSummaryTest {
-    private fun snap(sent: Int = 50, echo: Int = 50, loss: Double? = 0.0, p95: Double? = 40.0) =
-        Snapshot(sent, echo, 20.0, p95, p95, loss, 0, null, null, 0, 0)
+    private fun snap(sent: Int = 50, echo: Int = 50, loss: Double? = 0.0, p95: Double? = 40.0, rx: Long = 4600) =
+        Snapshot(sent, echo, 20.0, p95, p95, loss, 0, null, null, rx, 4600)
 
     @Test
     fun `good run passes`() {
@@ -45,5 +45,36 @@ class QuickSummaryTest {
         val text = q.result().text()
         assertTrue(text.contains("connected after 31 s"))
         assertTrue(text.contains("connected only"))
+    }
+
+    @Test
+    fun `host does not judge connect time`() {
+        val q = QuickSummary(judgeConnectTime = false)
+        repeat(30) { q.add(snap(sent = 0, echo = 0, loss = null, p95 = null, rx = 0), peers = 0) }
+        repeat(150) { q.add(snap(), peers = 1) }
+        assertTrue(q.result().text(), q.result().pass)
+    }
+
+    @Test
+    fun `other phone finishing first is not loss`() {
+        val q = QuickSummary()
+        repeat(160) { q.add(snap(), peers = 1) }
+        repeat(16) { q.add(snap(echo = 0, loss = 100.0, p95 = null, rx = 0), peers = 1) }
+        val r = q.result()
+        assertTrue(r.text(), r.pass)
+        assertTrue(r.text().contains("silent for the last 16 s"))
+    }
+
+    @Test
+    fun `silence in the middle or a long dead end is loss`() {
+        val gap = QuickSummary()
+        repeat(80) { gap.add(snap(), peers = 1) }
+        repeat(16) { gap.add(snap(echo = 0, loss = 100.0, p95 = null, rx = 0), peers = 1) }
+        repeat(80) { gap.add(snap(), peers = 1) }
+        assertTrue(gap.result().text().contains("packet loss"))
+        val dead = QuickSummary()
+        repeat(120) { dead.add(snap(), peers = 1) }
+        repeat(60) { dead.add(snap(echo = 0, loss = 100.0, p95 = null, rx = 0), peers = 1) }
+        assertTrue(dead.result().text().contains("packet loss"))
     }
 }

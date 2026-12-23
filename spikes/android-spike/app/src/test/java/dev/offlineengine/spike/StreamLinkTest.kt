@@ -48,4 +48,24 @@ class StreamLinkTest {
         assertEquals((1..30).toList(), decoded)
         assertTrue(out.writes.all { it.size <= 512 })
     }
+
+    @Test
+    fun `steady traffic is batched even when the output never blocks`() {
+        val out = RecordingOutput().apply { gate.countDown() }
+        val link = StreamLink("t", NeverInput, out, Closeable {}, { _, _ -> }, { _, _ -> }, writeIntervalMs = 40)
+        // 100 frames/s: 50 voice packets plus 50 echoes, as on the host.
+        repeat(100) { i ->
+            link.send(Packet(Packet.DATA, 1, i, 0, Packet.padFor(70)).encode())
+            Thread.sleep(10)
+        }
+        val deadline = System.currentTimeMillis() + 5_000
+        while (link.framesSent.get() < 100 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+        link.close()
+
+        assertEquals(100L, link.framesSent.get())
+        assertEquals(0L, link.drops.get())
+        assertTrue("expected ~25 writes/s, got ${out.writes.size}", out.writes.size <= 50)
+        val decoder = FrameDecoder()
+        assertEquals((0 until 100).toList(), out.writes.flatMap { decoder.push(it) }.map { Packet.decode(it).seq })
+    }
 }

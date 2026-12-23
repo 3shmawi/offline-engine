@@ -181,6 +181,7 @@ class BleMember(
                     output = socket.outputStream,
                     resource = socket,
                 maxWriteBytes = socket.maxTransmitPacketSize.takeIf { it in 64..65535 } ?: StreamLink.DEFAULT_MAX_WRITE,
+                writeIntervalMs = StreamLink.BLE_WRITE_INTERVAL_MS,
                     onPacket = { sl, bytes -> node.onReceive(sl, bytes) },
                     onClosed = { sl, reason ->
                         node.onLinkDown(sl.id)

@@ -1,0 +1,4 @@
+ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,sent,echo_recv,rtt_p50_ms,rtt_p95_ms,rtt_max_ms,echo_loss_pct,fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load
+2026-12-23T10:42:47.993Z,1.281,ios,"iPhone14,5",ble,member,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-23T10:42:48.994Z,2.282,ios,"iPhone14,5",ble,member,foreground,0,0,0,,,,,0,,,0,0,,95,1
+2026-12-23T10:42:49.993Z,3.281,ios,"iPhone14,5",ble,member,foreground,0,0,0,,,,,0,,,0,0,-52,95,1

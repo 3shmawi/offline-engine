@@ -1,0 +1,10 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T10:50:24.875289Z,0.024,start,node=2eebc2f6 WIFI HOST pkt=70 rate=50 sending=true headset=false device=CPH2565 android=35
+2026-12-23T10:50:25.885687Z,1.034,app_state,foreground
+2026-12-23T10:50:26.765737Z,1.914,hotspot_started,ssid=AndroidShare_5637 ip=10.33.65.189 security=wpa2 candidates=[wlan1=10.33.65.189]
+2026-12-23T10:50:26.815514Z,1.964,advertising,started
+2026-12-23T10:50:44.026206Z,19.175,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-23T10:50:44.952453Z,20.101,gatt_state,IPHONE-BLE-ADDR state=0 status=0
+2026-12-23T10:50:54.234175Z,29.383,peer_connected,udp:/10.33.65.50:65106
+2026-12-23T10:53:24.895881Z,180.044,quick_result,"❌ FAIL | connected after 30 s (target ≤ 10 s) |  | connected after: 30 s | connected: 100% of the time | packets sent: 7533, came back: 7523 | loss: 0.12% | round trip p95: 29 ms"
+2026-12-23T10:53:24.917659Z,180.066,stop,

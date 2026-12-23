@@ -81,6 +81,7 @@ class BleHost(
                 output = socket.outputStream,
                 resource = socket,
                 maxWriteBytes = socket.maxTransmitPacketSize.takeIf { it in 64..65535 } ?: StreamLink.DEFAULT_MAX_WRITE,
+                writeIntervalMs = StreamLink.BLE_WRITE_INTERVAL_MS,
                 onPacket = { l, bytes -> node.onReceive(l, bytes) },
                 onClosed = { l, reason ->
                     links.remove(l.id)

@@ -1,0 +1,27 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T10:50:40.801Z,0.015,start,"node=9a3db46b Wi-Fi (join Android hotspot) member pkt=70 rate=50 sending=true audio=true device=iPhone14,5 ios=27.2"
+2026-12-23T10:50:40.934Z,0.148,headset_load,started route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T10:50:40.941Z,0.154,route_change,reason=3 route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T10:50:40.954Z,0.168,ble_state,5
+2026-12-23T10:50:40.954Z,0.168,scan_start,attempt=1
+2026-12-23T10:50:41.935Z,1.149,app_state,foreground
+2026-12-23T10:50:42.955Z,2.168,host_found,F9CA1610 rssi=-49
+2026-12-23T10:50:43.262Z,2.475,gatt_state,connected
+2026-12-23T10:50:44.129Z,3.343,host_info,2eebc2f6|android|CPH2565
+2026-12-23T10:50:44.190Z,3.403,wifi_join,ssid=AndroidShare_5637 host=10.33.65.189
+2026-12-23T10:50:50.807Z,10.021,wifi_joined,AndroidShare_5637
+2026-12-23T10:50:52.832Z,12.046,udp_state,waiting(POSIXErrorCode(rawValue: 50): Network is down)
+2026-12-23T10:50:52.833Z,12.047,udp_state,preparing
+2026-12-23T10:50:52.833Z,12.047,udp_state,waiting(POSIXErrorCode(rawValue: 50): Network is down)
+2026-12-23T10:50:53.310Z,12.524,udp_state,preparing
+2026-12-23T10:50:53.362Z,12.575,udp_state,waiting(POSIXErrorCode(rawValue: 50): Network is down)
+2026-12-23T10:50:53.520Z,12.734,udp_state,preparing
+2026-12-23T10:50:53.526Z,12.740,udp_state,ready
+2026-12-23T10:50:53.526Z,12.740,peer_connected,udp:host
+2026-12-23T10:50:53.572Z,12.785,host_identified,2eebc2f6
+2026-12-23T10:53:40.942Z,180.154,quick_result,"❌ FAIL | connected after 13 s (target ≤ 10 s) | packet loss 8.9% (target < 1%) |  | connected after: 13 s | connected: 100% of the time | packets sent: 8371, came back: 7535 | loss: 8.88% | round trip p95: 34 ms"
+2026-12-23T10:53:40.957Z,180.168,peer_disconnected,udp:host
+2026-12-23T10:53:40.957Z,180.168,udp_detached,stopped
+2026-12-23T10:53:40.963Z,180.174,udp_state,cancelled
+2026-12-23T10:53:41.097Z,180.308,headset_load,stopped
+2026-12-23T10:53:41.097Z,180.308,stop,

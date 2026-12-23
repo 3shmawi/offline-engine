@@ -14,9 +14,9 @@ The fastest way to answer the first question: **can these two phones talk at all
 6. Send a photo of both results, or tap **Share logs** on each phone and send the zips.
 
 The Android phone always hosts and the iPhone always joins: that is the setup the architecture prefers (assessment §4.5). The PASS rules are the Step 1 desk targets:
-- connected within 10 s
+- connected within 10 s (judged on the iPhone only; the Android host's clock includes waiting for you to start the iPhone)
 - stays connected ≥ 95 % of the time
-- packet loss < 1 %
+- packet loss < 1 % (up to 30 s of silence at the very end is left out: the other phone finished first)
 - round trip p95 < 150 ms
 
 A quick-test PASS is **not** gate G1. G1 also needs the locked, 30-minute and headset runs in Step 2. It does show whether the cross-platform link works, in minutes.
