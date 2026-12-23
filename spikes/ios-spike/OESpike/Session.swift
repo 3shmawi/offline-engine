@@ -21,12 +21,13 @@ final class Session {
     var onStatus: ((String) -> Void)?
     /// Called on the main queue with the PASS/FAIL text when `durationS` has elapsed.
     var onFinished: ((String) -> Void)?
-    private let summary = QuickSummary()
+    private let summary: QuickSummary
     private var elapsedS = 0
     private var finished = false
 
     init(config: SpikeConfig) throws {
         self.config = config
+        summary = QuickSummary(judgeConnectTime: config.role == .member)
         let start = nowMicros()
         self.start = start
         let stamp = DateFormatter()

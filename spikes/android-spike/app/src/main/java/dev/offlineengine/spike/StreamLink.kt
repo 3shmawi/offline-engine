@@ -4,6 +4,7 @@ import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.concurrent.thread
@@ -22,6 +23,12 @@ class StreamLink(
     private val onClosed: (StreamLink, String) -> Unit,
     /** Largest single write; BLE: BluetoothSocket.maxTransmitPacketSize. */
     private val maxWriteBytes: Int = DEFAULT_MAX_WRITE,
+    /**
+     * Minimum time between write bursts, so frames are batched *before* the Bluetooth stack
+     * backs up. Batching only when write() blocks is too late: by then ~25 kB (over 5 s of
+     * voice) sits in the stack's buffer and never drains (evidence 2026-12-23).
+     */
+    private val writeIntervalMs: Long = 0,
 ) : Link {
     private val queue = ArrayBlockingQueue<ByteArray>(QUEUE_CAPACITY)
     private val open = AtomicBoolean(true)
@@ -33,9 +40,13 @@ class StreamLink(
     private val writer = thread(name = "tx-$id", isDaemon = true) {
         try {
             val pending = ArrayList<ByteArray>(QUEUE_CAPACITY)
+            var lastWriteNs = System.nanoTime() - writeIntervalMs * 1_000_000
             while (open.get()) {
                 pending.clear()
                 pending += queue.take() // wait for the first frame…
+                val waitNs = writeIntervalMs * 1_000_000 - (System.nanoTime() - lastWriteNs)
+                if (waitNs > 0) TimeUnit.NANOSECONDS.sleep(waitNs)
+                lastWriteNs = System.nanoTime()
                 queue.drainTo(pending) // …then take everything else already waiting
                 val frames = pending.map(Framing::frame)
                 for (chunk in Framing.batch(frames, maxWriteBytes)) {
@@ -76,5 +87,7 @@ class StreamLink(
         /** ~1 s of voice at 50 packets/s. */
         const val QUEUE_CAPACITY = 50
         const val DEFAULT_MAX_WRITE = 512
+        /** At most 25 write bursts/s; adds up to 40 ms (20 ms on average) one way. */
+        const val BLE_WRITE_INTERVAL_MS = 40L
     }
 }

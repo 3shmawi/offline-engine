@@ -1,0 +1,12 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T10:42:46.730Z,0.018,start,"node=2386fa2e BLE L2CAP member pkt=70 rate=50 sending=true audio=true device=iPhone14,5 ios=27.2"
+2026-12-23T10:42:46.991Z,0.280,headset_load,started route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T10:42:47.005Z,0.294,route_change,reason=3 route=in=MicrophoneBuiltIn:iPhone Microphone out=Speaker:Speaker
+2026-12-23T10:42:47.020Z,0.309,ble_state,5
+2026-12-23T10:42:47.020Z,0.309,scan_start,attempt=1
+2026-12-23T10:42:47.993Z,1.281,app_state,foreground
+2026-12-23T10:42:49.033Z,2.321,host_found,0255E26E rssi=-52
+2026-12-23T10:42:49.240Z,2.528,gatt_state,connected
+2026-12-23T10:42:50.193Z,3.481,host_info,03db741b|android|CPH2565
+2026-12-23T10:42:50.320Z,3.608,headset_load,stopped
+2026-12-23T10:42:50.320Z,3.608,stop,

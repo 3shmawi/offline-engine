@@ -1,0 +1,13 @@
+ts_iso,elapsed_s,event,detail
+2026-12-23T10:47:35.323821Z,0.019,start,node=4abd9e86 BLE HOST pkt=118 rate=25 sending=true headset=false device=CPH2565 android=35
+2026-12-23T10:47:35.342859Z,0.038,l2cap_listening,psm=129
+2026-12-23T10:47:35.393419Z,0.088,advertising,started
+2026-12-23T10:47:36.352483Z,1.048,app_state,foreground
+2026-12-23T10:47:42.408372Z,7.103,gatt_state,IPHONE-BLE-ADDR state=2 status=0
+2026-12-23T10:47:43.317795Z,8.013,peer_connected,ble:IPHONE-BLE-ADDR
+2026-12-23T10:50:14.964666Z,159.660,error,decode from ble:IPHONE-BLE-ADDR: too short
+2026-12-23T10:50:14.965732Z,159.661,error,decode from ble:IPHONE-BLE-ADDR: too short
+2026-12-23T10:50:14.968990Z,159.664,peer_disconnected,ble:IPHONE-BLE-ADDR
+2026-12-23T10:50:14.969591Z,159.665,link_closed,ble:IPHONE-BLE-ADDR read: EOFException
+2026-12-23T10:50:15.018203Z,159.713,gatt_state,IPHONE-BLE-ADDR state=0 status=0
+2026-12-23T10:50:16.415857Z,161.111,stop,

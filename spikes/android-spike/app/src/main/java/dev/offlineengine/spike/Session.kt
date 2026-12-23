@@ -52,7 +52,7 @@ class Session(
     private var lastAppState = ""
     private var elapsedS = 0
     private var finished = false
-    val summary = QuickSummary()
+    val summary = QuickSummary(judgeConnectTime = config.role == Role.MEMBER)
 
     /** Verdict text once a quick test has finished, else null. */
     @Volatile var result: String? = null
