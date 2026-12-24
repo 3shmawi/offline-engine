@@ -1,14 +1,53 @@
 """Turn links.csv and score.* into report.md, voice.csv and samples.html."""
 import base64, collections, csv, glob, json, subprocess, numpy as np
 
+def find(out, name): return sorted(glob.glob(f'{out}/**/{name}', recursive=True))      # the workflow leaves each part in its own folder
 def load(out):
-    L = list(csv.DictReader(open(out + '/links.csv'))) if glob.glob(out + '/links.csv') else []
-    S = [json.loads(l) for f in sorted(glob.glob(out + '/score.*')) for l in open(f)]
+    L = [r for f in find(out, 'links.csv') for r in csv.DictReader(open(f))]
+    S = [json.loads(l) for f in find(out, 'score.*') for l in open(f)]
     return L, S
+
+def calls_ar(out, S):
+    """Both ends of every call, in Arabic, for the owner: what each side hears, before and after tuning."""
+    import ride
+    if not (find(out, 'calls.json') and any(r['cond'].startswith('call/') for r in S)): return []
+    N = {(r['version'], r['link'], r['phones'], r['call']): r['sides'] for r in json.load(open(find(out, 'calls.json')[0]))}; W = collections.defaultdict(list)
+    for r in S:
+        if r['cond'].startswith('call/'): W[r['cond']].append(r['words'])
+    clean = np.mean(W['call/clean']); w = lambda v, l, p, c, n: 100 * np.mean(W[f'call/{v}/{l}/{p}/{c}/{n}']) / clean
+    def side(v, l, p, c, n):
+        x = N[v, l, p, c][n]; q = w(v, l, p, c, n); m = ride.CALLS[c][3]; bad = []
+        if q < ride.goal(m): bad.append('الكلام')
+        if x['p95'] > ride.OK['p95']: bad.append('التأخير')
+        if x['loss'] > ride.OK['loss'] or x['gaps'] > ride.OK['gaps']: bad.append('التقطيع')
+        return q, x, bad
+    name = {'a': 'Android', 'i': 'iPhone'}; o = ['<div dir="rtl">', '', '# مكالمات بين موبايلين: كل ناحية بتسمع إيه؟', '', '**دي محاكاة على الكمبيوتر، مش موبايلات حقيقية.** الاتنين بيتكلموا في نفس الوقت، والنتيجة متحسوبة عند كل ناحية لوحدها.', '',
+         f"الكلام: نسبة الكلمات اللي اتفهمت مقارنة بنفس الجمل من غير هوا ولا مكالمة. المكالمة تنجح لو الكلام {ride.goal(10)}% أو أكتر لحد 30 متر ({ride.goal(50)}% على 50 متر)، والتأخير {ride.OK['p95']} ms أو أقل، والصوت الضايع {ride.OK['loss']}% أو أقل، ومفيش أكتر من سكتة طويلة في الدقيقة.", '']
+    done = tot = 0
+    for l, p in ride.KINDS:
+        both = p == 'ai'; o += [f'## {ride.KINDS[l, p]}', '', '| الموقف | الناحية | الكلام | التأخير | الصوت الضايع | النتيجة |' + (' قبل التحسين |' if both else ''), '|---|---|---|---|---|---|' + ('---|' if both else '')]
+        for c in ride.CALLS:
+            for n in (0, 1):
+                q, x, bad = side('after', l, p, c, n); tot += 1; done += not bad; who = name[p[n]] + ('' if p[0] != p[1] else f' {n + 1}')
+                if l == 'wifi' and p == 'ai': who = 'الأول' if n == 0 else 'التاني'
+                row = f"| {ride.CALLS[c][0]} | {who} | {q:.0f}% | {x['p95']:.0f} ms | {x['loss']:.1f}% | {'ناجح' if not bad else 'فاشل: ' + ' و'.join(bad)} |"
+                if both: q0, x0, b0 = side('before', l, p, c, n); row += f" {q0:.0f}%، {x0['p95']:.0f} ms، {x0['loss']:.1f}%، {'ناجح' if not b0 else 'فاشل'} |"
+                o.append(row)
+        o.append('')
+    o[8:8] = [f'**النتيجة: {done} من {tot} ناجحين.**', '']
+    if find(out, 'groups.json'):
+        G = json.load(open(find(out, 'groups.json')[0])); M = {'all Android': 'كله Android', 'all iPhone': 'كله iPhone', 'mixed, Android host': 'مختلط والـ host ‏Android', 'mixed, iPhone host': 'مختلط والـ host ‏iPhone'}
+        o += ['## أكتر من موبايلين', '', 'كل الموبايلات في الجيب، والـ host في النص. الأرقام: الصوت الضايع، والتأخير.', '', 'خد بالك: سرعة الإرسال لما الـ host يبقى iPhone عمرها ما اتقاست، فأرقامه هنا أحسن حالة ممكنة.', '', '| الوصلة | المجموعة | بيتكلموا سوا | البعد عن الـ host | 3 موبايلات | 5 موبايلات | 8 موبايلات |', '|---|---|---|---|---|---|---|']
+        D = {(g['link'], g['mix'], g['talkers'], g['metres'], g['phones']): g for g in G}
+        for k in dict.fromkeys(k[:4] for k in D):
+            f = lambda g: f"{'ناجح' if g['ok'] else 'فاشل'}: {g['loss']:.0f}%، {g['p95']:.0f} ms"
+            o.append(f"| {'Wi-Fi' if k[0] == 'wifi' else 'Bluetooth'} | {M[k[1]]} | {k[2]} | {k[3]} م | " + ' | '.join(f(D[(*k, n)]) for n in (3, 5, 8)) + ' |')
+        o.append('')
+    return o + ['</div>', '']
 
 def report(out):
     import ride
-    L, S = load(out); o = ['# Ride simulator report', '', '**Simulation, not device evidence.** It tells you which field tests are still needed and what they have to show.', '']
+    L, S = load(out); ar = calls_ar(out, S); S = [r for r in S if not r['cond'].startswith('call/')]; o = ar + ['# Ride simulator report', '', '**Simulation, not device evidence.** It tells you which field tests are still needed and what they have to show.', '']
     pick = lambda n, **k: [r for r in L if r['name'] == n and all(r.get(a) == str(b) for a, b in k.items())]
     spk = lambda q: 'keeps growing' if float(q['rtt_p95']) > 2000 else f"{float(q['rtt_p50']):.0f} / {float(q['rtt_p95']):.0f} ms"
     ok = lambda r: 'pass' if r['pass'] == 'True' else 'FAIL'
@@ -46,12 +85,16 @@ def report(out):
             c = csv.writer(f, lineterminator='\n'); c.writerow(['sentence', 'lang', 'cond', 'voice_minus_wind_dba', 'word_accuracy']); c.writerows([r['i'], r['lang'], r['cond'], '' if r['snr'] is None else r['snr'], r['words']] for r in sorted(S, key=lambda r: (r['i'], r['cond'])))
     open(out + '/report.md', 'w').write('\n'.join(o) + '\n'); print('\n'.join(o))
 
-SAMPLES = (('A', 'Clean: no wind, no problems', 'still'), ('B', 'Wind on an uncovered headset mic at 20 km/h', '20 km/h, bare'), ('C', 'No wind, but the headset link drops 20% of its packets (busy radio)', 'still, headset drops 20%'),
-           ('D', 'Wind and a busy radio together', '20 km/h, bare, headset drops 20%'), ('E', 'Wind with a noise remover on top', '20 km/h, bare, GTCRN'), ('F', 'Same 20 km/h wind, with a cover on the mic', '20 km/h, cover'))
 def samples(out, sentences=(0, 12)):
-    C = {(r['i'], r['cond']): r['file'] for r in json.load(open(out + '/voice.json'))}
+    """A page to listen to: the same call before and after tuning, as one side hears it."""
+    import ride
+    C = {(r['i'], r['cond']): r['file'] for r in json.load(open(out + '/calls-voice.json'))}
     mp3 = lambda f: base64.b64encode(subprocess.run(['ffmpeg', '-v', 'error', '-i', f, '-af', 'loudnorm=I=-20:TP=-2', '-ar', '44100', '-b:a', '64k', '-f', 'mp3', '-'], stdout=subprocess.PIPE, check=True).stdout).decode()
-    rows = ''.join(f'<section><h2>{k}. {t}</h2>' + ''.join(f'<p><b>{"Arabic" if i < 12 else "English"}</b><audio controls preload="none" src="data:audio/mpeg;base64,{mp3(C[i, c])}"></audio></p>' for i in sentences) + '</section>' for k, t, c in SAMPLES)
-    open(out + '/samples.html', 'w').write('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Which one sounds like your ride?</title><style>body{font:17px/1.5 system-ui,sans-serif;max-width:640px;margin:0 auto;padding:20px;color:#1b1f24;background:#fff}h1{font-size:26px;line-height:1.25}h2{font-size:18px;margin:0 0 8px}section{border-top:1px solid #d5dbe1;padding:16px 0}p{margin:8px 0;display:flex;align-items:center;gap:12px}b{min-width:62px;font-weight:600}audio{flex:1;min-width:0}small{color:#59636e}@media(prefers-color-scheme:dark){body{background:#14171a;color:#e8ebee}section{border-color:#343b42}small{color:#9aa4ae}}</style>'
-        '<h1>Which one sounds like your ride with Murmur?</h1><p style="display:block">Use headphones and compare B, C, D and E with what you remember. These are simulated, not recordings of Murmur or of your headsets.</p>' + rows +
-        '<small>Speech: FLEURS (Google) and LibriSpeech, CC BY 4.0, mixed with wind and processed. Wind: RWTH Aachen wind noise database (MIT) and Zenodo 6687982 (CC BY 4.0).</small></html>')
+    clip = lambda t, c, i: f'<div class="c"><b>{t}</b><audio controls preload="none" src="data:audio/mpeg;base64,{mp3(C[i, c])}"></audio></div>'
+    sec = lambda h, cs: f'<section><h2>{h}</h2>' + ''.join(f'<h3>{"جملة عربي" if i < 12 else "جملة إنجليزي"}</h3>' + ''.join(clip(t, c, i) for t, c in cs) for i in sentences) + '</section>'
+    rows = sec('الكلام الأصلي، من غير هوا ولا مكالمة', [('الأصل', 'call/clean')])
+    for c, v in ride.CALLS.items():
+        if c in ('stand', 'bare', 'cover30', 'cover50', 'busy', 'yours'): rows += sec(v[0], [(f'{n}، {w}', f'call/{x}/{l}/ai/{c}/1') for l, n in (('wifi', 'Wi-Fi'), ('ble', 'Bluetooth')) for x, w in (('before', 'قبل'), ('after', 'بعد'))])
+    open(out + '/samples.html', 'w').write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اسمع المكالمة قبل التحسين وبعده</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:20px;color:#1b1f24;background:#fff}h1{font-size:26px;line-height:1.35}h2{font-size:19px;margin:0}h3{font-size:15px;font-weight:500;margin:12px 0 0;color:#59636e}section{border-top:1px solid #d5dbe1;padding:18px 0}.c{margin:8px 0;display:flex;align-items:center;gap:12px}b{width:118px;flex:none;font-weight:600;font-size:15px}audio{flex:1;min-width:0}small{color:#59636e}@media(prefers-color-scheme:dark){body{background:#14171a;color:#e8ebee}section{border-color:#343b42}small,h3{color:#9aa4ae}}</style>'
+        '<h1>اسمع المكالمة قبل التحسين وبعده</h1><p>ده اللي بيوصل لودن الطرف التاني. محاكاة على الكمبيوتر، مش تسجيل من موبايلات حقيقية. الأحسن تسمع بسماعة.</p>' + rows +
+        '<small dir="ltr">Speech: FLEURS (Google) and LibriSpeech, CC BY 4.0, mixed with wind and processed. Wind: RWTH Aachen wind noise database (MIT) and Zenodo 6687982 (CC BY 4.0).</small></html>')

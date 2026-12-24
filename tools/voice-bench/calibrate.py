@@ -1,6 +1,7 @@
 """Compare the network model with the owner's desk runs: python calibrate.py [--fit]"""
 import csv, sys, itertools, pathlib, numpy as np
-from multiprocessing import Pool
+from multiprocessing import get_context
+Pool = get_context('fork').Pool      # Python 3.14 no longer forks by default
 import net
 E = pathlib.Path(__file__).resolve().parents[2] / 'evidence/stage-1/data'
 RUNS = {  # name: (host folder, member folder, seconds, host rate, member rate, Android write batching)

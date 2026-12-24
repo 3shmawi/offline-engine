@@ -59,6 +59,15 @@ def gtcrn(x):
         e,c,t,n=_s.run([],{'mix':m,'conv_cache':c,'tra_cache':t,'inter_cache':n})
         out[i:i+512]+=np.fft.irfft(e[0,:,0,0]+1j*e[0,:,0,1],512)*w
     return out[256:len(x)-256]
+_r={}
+def dpdf(x,model='dpdfnet2',limit=None):
+    """DPDFNet (Apache-2.0). limit: the most it may turn anything down, in dB; None = as much as it wants."""
+    import sys
+    if B+'/dl/dpdfnet/package/src' not in sys.path: sys.path.insert(0,B+'/dl/dpdfnet/package/src')
+    from dpdfnet.api import _enhance_with_runtime
+    from dpdfnet.onnx_backend import build_runtime_model
+    if model not in _r: _r[model]=build_runtime_model(f'{B}/dl/dpdfnet/{model}.onnx')
+    return np.asarray(_enhance_with_runtime(x.astype('f4'),FS,runtime=_r[model],model_sample_rate=FS,attn_limit_db=limit),float)
 def dfn(x,ll=False):
     y=resample_poly(x,3,1)
     with tempfile.TemporaryDirectory() as d:

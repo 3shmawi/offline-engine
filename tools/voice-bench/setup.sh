@@ -23,6 +23,11 @@ tar -C data -xzf dl/ar_test.tar.gz; tar -C data/en -xzf dl/en.tgz
 unzip -qo data/aachen/a.zip -d data/aachen; unzip -qo data/tum/t.zip -d data/tum
 if [ ! -d dl/gtcrn ]; then git clone -q https://github.com/Xiaobin-Rong/gtcrn dl/gtcrn; fi
 git -C dl/gtcrn checkout -q 502ebfab64da7c4a9af78dcb9c6ceef1ebb01c73
+if [ ! -d dl/dpdfnet ]; then git clone -q https://github.com/ceva-ip/DPDFNet dl/dpdfnet; fi
+git -C dl/dpdfnet checkout -q 9bd9844a227bb6aa57e55588d8d0e961fcff1c46
+dpdf=https://huggingface.co/Ceva-IP/DPDFNet/resolve/dd6818d00f50c836fed43a6243ebe49116de5964/onnx
+get 4f0ee28935b4a32abecc717d745416976565834d839601acf43031094b4dc94c dl/dpdfnet/dpdfnet2.onnx $dpdf/dpdfnet2.onnx
+get 899d4f23f3ff86edbffa8c537e4bcbdc49da1b4e84e0ef390611e0604a3b26cb dl/dpdfnet/dpdfnet8.onnx $dpdf/dpdfnet8.onnx
 if [ ! -x dl/opus-1.6.1/opus_demo ]; then
   tar -C dl -xzf dl/opus.tar.gz
   (cd dl/opus-1.6.1 && ./configure -q --enable-deep-plc --enable-dred --enable-osce --disable-shared --disable-doc && make -s -j"$(nproc)") > dl/opus-build.log 2>&1 || { tail -30 dl/opus-build.log; exit 1; }
