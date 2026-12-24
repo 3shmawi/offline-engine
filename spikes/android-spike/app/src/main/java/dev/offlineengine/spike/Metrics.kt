@@ -16,6 +16,8 @@ data class Snapshot(
     val fwdJitterMs: Double?,
     val rxBytes: Long,
     val txBytes: Long,
+    /** Every round trip of the window, ascending. Not written to the CSV. */
+    val rttsMs: List<Double> = emptyList(),
 )
 
 /**
@@ -129,6 +131,7 @@ class Metrics(private val echoTimeoutMicros: Long = 2_000_000) {
             fwdJitterMs = if (streams.isEmpty()) null else jitterSum / streams.size / 1000.0,
             rxBytes = rxBytes,
             txBytes = txBytes,
+            rttsMs = sorted,
         )
         rtts.clear()
         sent = 0

@@ -13,6 +13,8 @@ public struct Snapshot: Equatable, Sendable {
     public var fwdJitterMs: Double?
     public var rxBytes = 0
     public var txBytes = 0
+    /// Every round trip of the window, ascending. Not written to the CSV.
+    public var rttsMs = [Double]()
 }
 
 /// Probe statistics; same semantics as the Android `Metrics` class. Thread-safe.
@@ -111,6 +113,7 @@ public final class Metrics: @unchecked Sendable {
         snap.fwdJitterMs = streams.isEmpty ? nil : jitterSum / Double(streams.count) / 1000.0
         snap.rxBytes = rxBytes
         snap.txBytes = txBytes
+        snap.rttsMs = sorted
         rtts.removeAll()
         sent = 0
         echoRecv = 0
