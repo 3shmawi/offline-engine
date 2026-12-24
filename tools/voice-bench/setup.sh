@@ -8,7 +8,7 @@ mkdir -p "$BENCH_HOME"/{dl,data/aachen,data/tum,data/en,models}
 cd "$BENCH_HOME"
 get() { # sha256 file url
   echo "$1  $2" | sha256sum --check --status 2>/dev/null && return
-  curl -fsSL --retry 3 -o "$2" "$3"
+  curl -fsSL --retry 6 --retry-delay 15 --retry-all-errors -o "$2" "$3" || { echo "could not download $3" >&2; return 1; }
   echo "$1  $2" | sha256sum --check --quiet
 }
 fleurs=https://huggingface.co/datasets/google/fleurs/resolve/main/data/ar_eg

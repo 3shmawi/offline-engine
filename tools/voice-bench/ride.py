@@ -112,9 +112,10 @@ if os.environ.get('RIDE_KMH'):   # the form on the workflow's Run button
 def goal(m): return 90 if m <= 30 else 80      # % of words, docs/assessment.md (audio quality criterion), measured against the same sentences without a call
 KINDS = {('wifi', 'ai'): 'Android مع Android أو iPhone، على Wi-Fi', ('ble', 'aa'): 'Android مع Android، على Bluetooth', ('ble', 'ai'): 'Android مع iPhone، على Bluetooth', ('ble', 'ii'): 'iPhone مع iPhone، على Bluetooth'}
 RUNS = [(v, l, p, c) for v in ('after', 'before') for l, p in KINDS for c in CALLS if v == 'after' or p == 'ai']      # before = the plan, after = the tuned settings
+RUNS += [('denoised', 'wifi', 'ai', c) for c in ('bare', 'cover30')]                                              # after + the free wind cleaner
 HEAR = [*range(0, 6), *range(12, 18)]          # both sides hear the same 6 Arabic and 6 English sentences, so only the link and the mic differ
 def call_net(j):
-    v, l, pr, c = j; _, k, sh, m, b, busy, q = CALLS[c]; S = net.best(l, pr) if v == 'after' else net.START[l]
+    v, l, pr, c = j; _, k, sh, m, b, busy, q = CALLS[c]; S = net.START[l] if v == 'before' else net.best(l, pr)
     R = [net.call(l, S, phones=pr, seed=s, d=m, body=b, busy=busy, budget=WIFI_BUDGET if l == 'wifi' else 0) for s in range(200, 204)]
     return dict(version=v, link=l, phones=pr, call=c, sides=[{x: float(np.mean([r[n][x] for r in R])) for x in ('loss', 'p50', 'p95', 'gaps', 'drops')} for n in (0, 1)], traces=[[r[n]['trace'] for r in R] for n in (0, 1)], frame=S['F'])
 def call_audio(j):
@@ -138,7 +139,10 @@ def call_audio(j):
     return out
 def _plan(x):
     from lib import hpf; return hpf(x, 150)
-CLEAN = dict(before=_plan, after=_plan)        # microphone clean-up; tune_mic.py looks for better
+def _dpdf(x):
+    from lib import align, dpdf; return _plan(align(dpdf(x), x)[0])
+CLEAN = dict(before=_plan, after=_plan, denoised=_dpdf)        # microphone clean-up; tune_mic.py compares more of them
+DPDF_DELAY = 40        # ms DPDFNet adds: 20 ms window + 2 frames of look-ahead (package/src/dpdfnet/audio.py removes the same 40 ms)
 def calls(out):
     global OUT; OUT = out; os.makedirs(out + '/wav', exist_ok=True)
     with Pool() as p: N = p.map(call_net, RUNS, chunksize=1)

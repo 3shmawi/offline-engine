@@ -35,6 +35,10 @@ def calls_ar(out, S):
                 o.append(row)
         o.append('')
     o[8:8] = [f'**النتيجة: {done} من {tot} ناجحين.**', '']
+    if ('denoised', 'wifi', 'ai', 'bare') in N:
+        o += ['## منقّي الهوا المجاني (DPDFNet)', '', f'بيتركب على الموبايل اللي بيتكلم، وبيزوّد التأخير حوالي {ride.DPDF_DELAY} ms.', '', '| الموقف | الكلام من غيره | الكلام بيه |', '|---|---|---|']
+        for c in ('bare', 'cover30'): f = lambda v: np.mean([w(v, 'wifi', 'ai', c, n) for n in (0, 1)]); o.append(f"| {ride.CALLS[c][0]} | {f('after'):.0f}% | {f('denoised'):.0f}% |")
+        o.append('')
     if find(out, 'groups.json'):
         G = json.load(open(find(out, 'groups.json')[0])); M = {'all Android': 'كله Android', 'all iPhone': 'كله iPhone', 'mixed, Android host': 'مختلط والـ host ‏Android', 'mixed, iPhone host': 'مختلط والـ host ‏iPhone'}
         o += ['## أكتر من موبايلين', '', 'كل الموبايلات في الجيب، والـ host في النص. الأرقام: الصوت الضايع، والتأخير.', '', 'خد بالك: سرعة الإرسال لما الـ host يبقى iPhone عمرها ما اتقاست، فأرقامه هنا أحسن حالة ممكنة.', '', '| الوصلة | المجموعة | بيتكلموا سوا | البعد عن الـ host | 3 موبايلات | 5 موبايلات | 8 موبايلات |', '|---|---|---|---|---|---|---|']
@@ -94,7 +98,7 @@ def samples(out, sentences=(0, 12)):
     sec = lambda h, cs: f'<section><h2>{h}</h2>' + ''.join(f'<h3>{"جملة عربي" if i < 12 else "جملة إنجليزي"}</h3>' + ''.join(clip(t, c, i) for t, c in cs) for i in sentences) + '</section>'
     rows = sec('الكلام الأصلي، من غير هوا ولا مكالمة', [('الأصل', 'call/clean')])
     for c, v in ride.CALLS.items():
-        if c in ('stand', 'bare', 'cover30', 'cover50', 'busy', 'yours'): rows += sec(v[0], [(f'{n}، {w}', f'call/{x}/{l}/ai/{c}/1') for l, n in (('wifi', 'Wi-Fi'), ('ble', 'Bluetooth')) for x, w in (('before', 'قبل'), ('after', 'بعد'))])
+        if c in ('stand', 'bare', 'cover30', 'cover50', 'busy', 'yours'): rows += sec(v[0], [(f'{n}، {w}', f'call/{x}/{l}/ai/{c}/1') for l, n in (('wifi', 'Wi-Fi'), ('ble', 'Bluetooth')) for x, w in (('before', 'قبل'), ('after', 'بعد'))] + ([('Wi-Fi، بعد + منقّي', f'call/denoised/wifi/ai/{c}/1')] if (0, f'call/denoised/wifi/ai/{c}/1') in C else []))
     open(out + '/samples.html', 'w').write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>اسمع المكالمة قبل التحسين وبعده</title><style>body{font:17px/1.6 system-ui,sans-serif;max-width:680px;margin:0 auto;padding:20px;color:#1b1f24;background:#fff}h1{font-size:26px;line-height:1.35}h2{font-size:19px;margin:0}h3{font-size:15px;font-weight:500;margin:12px 0 0;color:#59636e}section{border-top:1px solid #d5dbe1;padding:18px 0}.c{margin:8px 0;display:flex;align-items:center;gap:12px}b{width:118px;flex:none;font-weight:600;font-size:15px}audio{flex:1;min-width:0}small{color:#59636e}@media(prefers-color-scheme:dark){body{background:#14171a;color:#e8ebee}section{border-color:#343b42}small,h3{color:#9aa4ae}}</style>'
         '<h1>اسمع المكالمة قبل التحسين وبعده</h1><p>ده اللي بيوصل لودن الطرف التاني. محاكاة على الكمبيوتر، مش تسجيل من موبايلات حقيقية. الأحسن تسمع بسماعة.</p>' + rows +
         '<small dir="ltr">Speech: FLEURS (Google) and LibriSpeech, CC BY 4.0, mixed with wind and processed. Wind: RWTH Aachen wind noise database (MIT) and Zenodo 6687982 (CC BY 4.0).</small></html>')
