@@ -1,0 +1,70 @@
+name: Ride simulator
+
+# Simulates the field tests that need no phone: wind, mic covers, distance, pocket, headset radio
+# sharing, group size and delay. The report appears on the run page; listen to samples.html from the
+# artifact. By hand: Actions → "Ride simulator" → Run workflow. This is NOT device evidence (rule 2).
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/voice-bench/**
+      - '!tools/voice-bench/**.md'
+      - '!tools/voice-bench/results-*'
+      - .github/workflows/ride-simulator.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ride-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      BENCH_HOME: ${{ github.workspace }}/.bench
+      OUT: ${{ github.workspace }}/.ride
+    defaults:
+      run:
+        working-directory: tools/voice-bench
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache speech, wind and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bench
+          key: ride-bench-${{ hashFiles('tools/voice-bench/setup.sh', 'tools/voice-bench/requirements.txt') }}
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Fetch data, build Opus
+        run: ./setup.sh
+      - name: Check the network model against the measured desk runs
+        run: $BENCH_HOME/venv/bin/python calibrate.py
+      - name: Distance, pocket, headset sharing, group size, delay
+        run: $BENCH_HOME/venv/bin/python ride.py links "$OUT"
+      - name: Wind, covers, headset drops, denoiser
+        env:
+          OMP_NUM_THREADS: 1
+        run: |
+          py=$BENCH_HOME/venv/bin/python
+          $py ride.py voice "$OUT"
+          pids=(); for i in 0 1 2 3; do $py ride.py score "$OUT" $i 4 & pids+=($!); done
+          for p in "${pids[@]}"; do wait "$p"; done
+      - name: Report
+        run: |
+          $BENCH_HOME/venv/bin/python ride.py report "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          $BENCH_HOME/venv/bin/python ride.py samples "$OUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ride-simulator
+          include-hidden-files: true
+          path: |
+            .ride/report.md
+            .ride/links.csv
+            .ride/voice.csv
+            .ride/samples.html
+          retention-days: 30

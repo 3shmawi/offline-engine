@@ -2,7 +2,7 @@ import numpy as np, soundfile as sf, subprocess, tempfile, os, csv, glob
 from scipy.signal import resample_poly, butter, sosfilt, correlate
 import onnxruntime as ort
 from numba import njit
-B=os.path.dirname(os.path.abspath(__file__)); FS=16000
+B=os.environ.get('BENCH_HOME',os.path.dirname(os.path.abspath(__file__))); FS=16000  # BENCH_HOME: where setup.sh put data/, dl/ and models/
 def rd(p):
     x,fs=sf.read(p,dtype='float64',always_2d=True); x=x[:,0]
     if fs!=FS:
@@ -10,6 +10,9 @@ def rd(p):
     return x
 def active_rms(x):
     f=x[:len(x)//320*320].reshape(-1,320); e=np.sqrt((f**2).mean(1)); return np.sqrt((f[e>e.max()*0.05]**2).mean())
+def aweight(x):
+    f=np.fft.rfftfreq(len(x),1/FS)+1e-9; A=12194**2*f**4/((f**2+20.6**2)*np.sqrt((f**2+107.7**2)*(f**2+737.9**2))*(f**2+12194**2))*10**.1
+    return np.fft.irfft(np.fft.rfft(x)*A,len(x))
 def pcm(x): return (np.clip(x,-1,32767/32768)*32768).astype('<i2').tobytes()
 def unpcm(b): return np.frombuffer(b,'<i2').astype(float)/32768
 def run(cmd,inp): return subprocess.run(cmd,input=inp,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,check=True).stdout

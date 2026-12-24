@@ -1,0 +1,37 @@
+#!/usr/bin/env bash
+# Fetch the speech, wind and models for ride.py into $BENCH_HOME (about 700 MB). Safe to run again.
+# Needs: python3 (3.12+), ffmpeg, unzip, a C compiler and make. RNNoise and DeepFilterNet (gen.py only) are not built here.
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd)
+: "${BENCH_HOME:?set BENCH_HOME to an empty folder outside the repository}"
+mkdir -p "$BENCH_HOME"/{dl,data/aachen,data/tum,data/en,models}
+cd "$BENCH_HOME"
+get() { # sha256 file url
+  echo "$1  $2" | sha256sum --check --status 2>/dev/null && return
+  curl -fsSL --retry 3 -o "$2" "$3"
+  echo "$1  $2" | sha256sum --check --quiet
+}
+fleurs=https://huggingface.co/datasets/google/fleurs/resolve/main/data/ar_eg
+get 787dc348725c0924ff58c8e379d4ef41a7e488dc2ab2990a0eba4a063856edb1 dl/ar_test.tar.gz $fleurs/audio/test.tar.gz & p1=$!
+get af9b9aa3f99c39f90e7f8417f10f2f45a7f783441c6a27abfc2c1bededed4af1 dl/ar_test.tsv $fleurs/test.tsv & p2=$!
+get 176ec501490eced2d6c1f89f4f0ddc7dfe799e649e5322f8ba49fe3ff50c8012 dl/en.tgz https://www.openslr.org/resources/31/dev-clean-2.tar.gz & p3=$!
+get d32bfa809ce4ab759613ce1abab3027a4e5e428b2e972d65dce1f389114cc222 data/aachen/a.zip https://www.iks.rwth-aachen.de/fileadmin/user_upload/downloads/forschung/tools-downloads/wind_noise_database.zip & p4=$!
+get 84c3382343c9f41aae55e60c52dba66d454f0b8a3ab9008e99ac2f201d084320 data/tum/t.zip https://zenodo.org/api/records/6687982/files/wind_noise_dataset.zip/content & p5=$!
+get 6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1 dl/opus.tar.gz https://downloads.xiph.org/releases/opus/opus-1.6.1.tar.gz & p6=$!
+for p in $p1 $p2 $p3 $p4 $p5 $p6; do wait "$p"; done
+tar -C data -xzf dl/ar_test.tar.gz; tar -C data/en -xzf dl/en.tgz
+unzip -qo data/aachen/a.zip -d data/aachen; unzip -qo data/tum/t.zip -d data/tum
+if [ ! -d dl/gtcrn ]; then git clone -q https://github.com/Xiaobin-Rong/gtcrn dl/gtcrn; fi
+git -C dl/gtcrn checkout -q 502ebfab64da7c4a9af78dcb9c6ceef1ebb01c73
+if [ ! -x dl/opus-1.6.1/opus_demo ]; then
+  tar -C dl -xzf dl/opus.tar.gz
+  (cd dl/opus-1.6.1 && ./configure -q --enable-deep-plc --enable-dred --enable-osce --disable-shared --disable-doc && make -s -j"$(nproc)") > dl/opus-build.log 2>&1 || { tail -30 dl/opus-build.log; exit 1; }
+fi
+if [ ! -x venv/bin/python ]; then python3 -m venv venv; fi
+venv/bin/pip install -q -r "$here/requirements.txt"
+venv/bin/python - <<'PY'
+from faster_whisper import WhisperModel, download_model
+download_model('small', cache_dir='models', revision='536b0662742c02347bc0e980a01041f333bce120')
+WhisperModel('small', device='cpu', compute_type='int8', download_root='models')
+PY
+echo "ready: $BENCH_HOME"

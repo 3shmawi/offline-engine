@@ -1,7 +1,7 @@
 """Word error rate with Whisper small: python wer.py res.json PART PARTS  (or res_opus.json). Appends JSON lines to <file>.w<PART>."""
 import soundfile as sf, json, sys, re, unicodedata, jiwer
 from faster_whisper import WhisperModel
-from lib import speech
+from lib import speech,B
 U=[('ar',*u) for u in speech('ar',12)]+[('en',*u) for u in speech('en',12)]
 def nt(t,lang):
     t=unicodedata.normalize('NFKC',t).lower()
@@ -14,12 +14,16 @@ OPUS0={'c16','c24','c16_nolace'}; LOSS={'plc','deepplc','fec','fec_deepplc','dre
 def scored(r,src):  # only the conditions the report uses; every condition has ESTOI
     if 'opus' in src: return r['cond'] in OPUS0 if r['snr']==0 else r['cond'] in LOSS and r['snr'] in (10,20)
     return r['cond'] in (CLEAN if str(r['snr'])=='inf' else WIND)
-src,part,n=sys.argv[1],int(sys.argv[2]),int(sys.argv[3])
-R=[r for r in json.load(open(src)) if scored(r,src)]
-R.sort(key=lambda r:(r['i']%12)*2+(r['i']>=12)); R=R[part::n]
-m=WhisperModel('small',device='cpu',compute_type='int8',download_root='models',cpu_threads=1)
-for r in R:
-    seg,_=m.transcribe(sf.read(r['file'],dtype='float32')[0],language=r['lang'],beam_size=1,temperature=0,condition_on_previous_text=False,without_timestamps=True)
-    h=nt(' '.join(s.text for s in seg),r['lang']); ref=nt(U[r['i']][2],r['lang'])
-    r['wer']=min(1.0,jiwer.wer(ref,h) if h else 1.0); r['hyp']=h
-    print(json.dumps(r,ensure_ascii=False),file=open(f'{src}.w{part}','a'))
+class Scorer:
+    """Word error rate (0-1) of one file against sentence i."""
+    def __init__(s): s.m=WhisperModel('small',device='cpu',compute_type='int8',download_root=B+'/models',cpu_threads=1)
+    def __call__(s,path,i):
+        lang=U[i][0]; seg,_=s.m.transcribe(sf.read(path,dtype='float32')[0],language=lang,beam_size=1,temperature=0,condition_on_previous_text=False,without_timestamps=True)
+        h=nt(' '.join(x.text for x in seg),lang); s.hyp=h; return min(1.0,jiwer.wer(nt(U[i][2],lang),h) if h else 1.0)
+if __name__=='__main__':
+    src,part,n=sys.argv[1],int(sys.argv[2]),int(sys.argv[3]); S=Scorer()
+    R=[r for r in json.load(open(src)) if scored(r,src)]
+    R.sort(key=lambda r:(r['i']%12)*2+(r['i']>=12)); R=R[part::n]
+    for r in R:
+        r['wer']=S(r['file'],r['i']); r['hyp']=S.hyp
+        print(json.dumps(r,ensure_ascii=False),file=open(f'{src}.w{part}','a'))

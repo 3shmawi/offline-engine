@@ -18,7 +18,8 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | [spikes/](spikes/) | Stage 1 native test apps (Android, iPhone) and probe protocol |
 | [docs/wire-protocol.md](docs/wire-protocol.md) | Engine wire protocol v2 (draft) — vectors in [spec/](spec/) |
 | [docs/stage-2-plan.md](docs/stage-2-plan.md) | Stage 2 steps and gate G3 |
-| [docs/research/2026-12-23-voice-quality.ar.md](docs/research/2026-12-23-voice-quality.ar.md) | Voice quality research in Egyptian Arabic: likely causes, ranked solutions, delay budget, test plan. Simulation data in [voice-bench/](docs/research/voice-bench/) |
+| [docs/research/2026-12-23-voice-quality.ar.md](docs/research/2026-12-23-voice-quality.ar.md) | Voice quality research in Egyptian Arabic: likely causes, ranked solutions, delay budget, test plan. |
+| [tools/voice-bench/](tools/voice-bench/) | Ride simulator (wind, distance, pocket, group size, delay) and voice bench. Simulation, not evidence |
 | [docs/testing.md](docs/testing.md) | Stage 1 field test plan (gates G1, G2) |
 | [docs/dependencies.md](docs/dependencies.md) | Toolchain, libraries and licences |
 | [docs/prior-art-ble-anti-theft.md](docs/prior-art-ble-anti-theft.md) | What was (and wasn't) reusable from `ble_anti_theft` |
