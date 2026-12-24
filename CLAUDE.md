@@ -9,6 +9,10 @@ Read this file before changing anything. The architecture of record is `docs/ass
   - Only transport-independent work until G1/G2 pass: spec, vectors, core state machines and loopback tests.
   - The BLE vs Wi-Fi choice and the production transport adapters wait for evidence.
   - Stage 2 cannot close (gate G3) before G1/G2 have passed.
+- **Stage 3 (voice): started 2026-12-24 on `stage/3-voice`, by owner decision (ADR 0004).**
+  - Only work that needs no phone until G1–G3 pass: the C voice library (`voice/`), its packet format, and the ride simulator that runs it.
+  - Microphone, speaker and headset code, and the final settings per link, wait for evidence.
+  - Simulator results are not evidence.
 
 ## Non-negotiable rules
 

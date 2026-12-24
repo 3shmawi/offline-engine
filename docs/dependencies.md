@@ -37,6 +37,13 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | Apple CryptoKit (`ChaChaPoly`, `HMAC<SHA256>`) + `SecRandomCopyBytes` | iOS 13+ | Apple SDK | `CryptoKitProvider` in `ios/OfflineEngine` (step 2.7); verified in CI on macOS and the iOS Simulator | Swift-only API: Kotlin/Native can't call it directly; CommonCrypto has no ChaCha20 |
 | Python `cryptography` | 46.0.3 | Apache-2.0 OR BSD-3-Clause | wire protocol reference + vector generation (HKDF-SHA256, ChaCha20-Poly1305) | reference/tests only, not shipped |
 
+## Stage 3
+
+| Component | Version | Licence | Used for | Notes |
+|---|---|---|---|---|
+| libopus | 1.6.1 (2026-01-14), sha256 `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1` | BSD-3-Clause | speech codec in `voice/`. **Will ship in the apps** | newest release on [opus-codec.org](https://opus-codec.org/downloads/), checked 2026-12-24. Downloaded by `voice/CMakeLists.txt` and `tools/voice-bench/setup.sh`, not committed |
+| CMake | 3.22 or newer | BSD-3-Clause | builds `voice/` and its tests | the Android NDK build will use the same file |
+
 ## Platform APIs used, and the docs to check
 
 | API | Where | Check before Stage 2 |

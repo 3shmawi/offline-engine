@@ -4,8 +4,8 @@ An offline, cross-platform (Android + iOS) engine for nearby device-to-device co
 
 Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders, with mixed Android and iPhone groups, Bluetooth headsets and the screen locked.
 
-> **Status:** Stage 1 tools are merged and device tests are pending ([report](docs/stage-1-report.md)). Stage 2 (protocol, rooms, security) has started on the transport-independent work ([plan](docs/stage-2-plan.md), [wire protocol](docs/wire-protocol.md)).
-> There is no engine code yet. Work proceeds stage by stage, and each stage needs approval before the next starts.
+> **Status:** Stage 1 tools are merged and device tests are pending ([report](docs/stage-1-report.md)). Stage 2 (protocol, rooms, security) has started on the transport-independent work ([plan](docs/stage-2-plan.md), [wire protocol](docs/wire-protocol.md)). Stage 3 (voice) has started on the part that needs no phone ([plan](docs/stage-3-plan.md)).
+> The protocol core and the voice library exist and are tested on a computer. Nothing connects them to a microphone or a radio yet. Work proceeds stage by stage, and each stage needs approval before the next starts.
 
 ## Documents
 
@@ -18,6 +18,7 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | [spikes/](spikes/) | Stage 1 native test apps (Android, iPhone) and probe protocol |
 | [docs/wire-protocol.md](docs/wire-protocol.md) | Engine wire protocol v2 (draft) — vectors in [spec/](spec/) |
 | [docs/stage-2-plan.md](docs/stage-2-plan.md) | Stage 2 steps and gate G3 |
+| [docs/stage-3-plan.md](docs/stage-3-plan.md) | Stage 3 (voice) steps and what is done |
 | [docs/research/2026-12-23-voice-quality.ar.md](docs/research/2026-12-23-voice-quality.ar.md) | Voice quality research in Egyptian Arabic: likely causes, ranked solutions, delay budget, test plan. |
 | [tools/voice-bench/](tools/voice-bench/) | Ride simulator (wind, distance, pocket, group size, delay) and voice bench. Simulation, not evidence |
 | [docs/testing.md](docs/testing.md) | Stage 1 field test plan (gates G1, G2) |
@@ -42,6 +43,7 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 | `spikes/` | Stage 1 native test apps (Android, iPhone) |
 | `spec/` | Wire protocol v2 reference (Python) and conformance vectors |
 | `core/` | Shared protocol core, Kotlin Multiplatform (ADR 0003): JVM/Android + iOS/macOS XCFramework |
+| `voice/` | Voice path in C (ADR 0005): Opus, packets with backup copies, delay buffer, mixer. For Android, iOS and the simulator |
 | `ios/OfflineEngine/` | Swift package around the core, with the CryptoKit provider |
 | `tools/harness/` | Log analysis for device tests |
 
@@ -50,8 +52,8 @@ Its first consumer is a **Cycling Intercom** app: group voice for up to 8 riders
 The directories below are created when their stage starts.
 
 ```
-android/       Kotlin SDK: engine + voice
-ios/           Swift Package: OfflineEngine + OfflineVoice
+android/       Kotlin SDK: engine + microphone, speaker and headset code around voice/
+ios/           Swift Package: the same for iOS
 flutter/       offline_engine + offline_voice plugins, example app (Stage 4)
 tools/harness/ metrics logging and analysis
 ```
