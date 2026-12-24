@@ -22,8 +22,8 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | Play internal-testing upload | `r0adkll/upload-google-play` v1.1.5, pinned `e738b9dd8f2476ea806d921b64aacd24f34515a5` | MIT | `.github/workflows/play-internal.yml` | same pin as flutter-project-kit; `docs/play-internal.md` |
 | GitHub Actions | pinned to commit SHAs (same pins as `flutter-project-kit` at `d78e6ac`) | MIT | CI | checkout v7.0.1, setup-java v6.1.0, upload-artifact v7.0.2 |
 | gitleaks (Docker) | v8.30.1 | MIT | CI secrets scan | |
-| Ride simulator, Python packages | pinned in `tools/voice-bench/requirements.txt` | MIT, BSD, Apache-2.0 | `tools/voice-bench`, simulation only | not shipped. The `soundfile`, `av` and `soxr` wheels are or bundle LGPL libraries (libsndfile, FFmpeg, libsoxr): **outside rule 7, needs the owner's OK** |
-| Ride simulator, command line | ffmpeg from Ubuntu | LGPL/GPL | mSBC codec in the simulator | run as a separate program, not shipped: **outside rule 7, needs the owner's OK** |
+| Ride simulator, Python packages | pinned in `tools/voice-bench/requirements.txt` | MIT, BSD, Apache-2.0 | `tools/voice-bench`, simulation only | not shipped. The `soundfile`, `av` and `soxr` wheels are or bundle LGPL libraries (libsndfile, FFmpeg, libsoxr). Approved by the owner on 2026-12-24 for the simulator only (rule 7) |
+| Ride simulator, command line | ffmpeg from Ubuntu | LGPL/GPL | mSBC codec in the simulator | run as a separate program, not shipped. Approved by the owner on 2026-12-24 for the simulator only (rule 7) |
 | Ride simulator, models and data | libopus 1.6.1 (BSD), GTCRN `502ebfa` (MIT), DPDFNet code `9bd9844` and weights `dd6818d` (Apache-2.0), Whisper small (MIT), RWTH Aachen wind (MIT); FLEURS, LibriSpeech and Zenodo 6687982 are CC BY 4.0 | see left | downloaded at run time by `setup.sh` | nothing committed; CC BY audio appears only in the workflow artifact, with attribution |
 | `actions/cache`, `actions/download-artifact` | v6.1.0 pinned `55cc8345863c7cc4c66a329aec7e433d2d1c52a9`; v8.0.2 pinned `9000827ccba6bdab643e8b6fd33ac0654aef8333` | MIT | `.github/workflows/ride-simulator.yml` | checked 2026-12-24 |
 
