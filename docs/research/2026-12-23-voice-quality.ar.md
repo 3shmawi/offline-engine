@@ -576,12 +576,12 @@ recorder واحد بمايكين: واحد عند فم المتكلم وواحد
 
 ## 8. حاجات في الـ repo لازم تتصلح
 
-1. **Murmur مش iOS بس.** `docs/assessment.md` على `main` لسه كاتب كده. التصحيح موجود على الـ branch `docs/voice-quality-research`، ومالوش PR لسه. أما سجل الـ evidence لأرقام الـ BLE الجديدة فدخل `main` مع [PR رقم 10](https://github.com/3shmawi/offline-engine/pull/10).
-2. **`docs/assessment.md` كاتب "⁦12–16 kbps⁩ ... in-band FEC on".** ده مابيبعتش FEC أصلًا (القسم 5). وكاتب libopus 1.5.x، والأحدث [1.6.1](https://opus-codec.org/downloads/) (⁦2026-01-14⁩).
+1. ✅ **اتصلح يوم ⁦2026-12-24⁩.** **Murmur مش iOS بس.** `docs/assessment.md` على `main` كان كاتب كده. التصحيح موجود على الـ branch `docs/voice-quality-research`، ومالوش PR لسه. أما سجل الـ evidence لأرقام الـ BLE الجديدة فدخل `main` مع [PR رقم 10](https://github.com/3shmawi/offline-engine/pull/10).
+2. ✅ **اتصلح يوم ⁦2026-12-24⁩.** **`docs/assessment.md` كان كاتب "⁦12–16 kbps⁩ ... in-band FEC on".** ده مابيبعتش FEC أصلًا (القسم 5). وكاتب libopus 1.5.x، والأحدث [1.6.1](https://opus-codec.org/downloads/) (⁦2026-01-14⁩).
 3. **هدف T6 في نفس الملف (⁦250 ms⁩) محتاج يتقسم:** Wi-Fi ‏250، و BLE ‏⁦350–400⁩.
 4. **على نفس الـ branch ملف `docs/voice-quality-research.md`** (البحث الأول). نتايجي بتختلف عنه في 3 حاجات: NoLACE بيشتغل مع native 40 ms، و "GTCRN الأول" مش أولوية قبل المايك، وترتيب الشغل بيبدأ بـ [الاختبار 1](#t1) لأنه من غير أي كود.
 
-ماغيرتش أي ملف من دول. قولي وأنا أعدلهم.
+رقم 3 و 4 لسه زي ما هما. قولي وأنا أعدلهم.
 
 ---
 
