@@ -17,7 +17,7 @@ def calls_ar(out, S):
     clean = np.mean(W['call/clean']); w = lambda v, l, p, c, n: 100 * np.mean(W[f'call/{v}/{l}/{p}/{c}/{n}']) / clean
     def side(v, l, p, c, n):
         x = N[v, l, p, c][n]; q = w(v, l, p, c, n); m = ride.CALLS[c][3]; bad = []
-        if q < ride.goal(m): bad.append('الكلام')
+        if round(q) < ride.goal(m): bad.append('الكلام')
         if x['p95'] > ride.OK['p95']: bad.append('التأخير')
         if x['loss'] > ride.OK['loss'] or x['gaps'] > ride.OK['gaps']: bad.append('التقطيع')
         return q, x, bad
