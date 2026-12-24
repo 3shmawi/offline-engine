@@ -1,0 +1,148 @@
+name: Ride simulator
+
+# Simulated calls between phones, judged on both ends, with nobody riding: wind, mic cover, distance,
+# pocket, busy headsets, every pair of phones, and groups of 3, 5 and 8. The result is on the run page;
+# download "ride-simulator" to listen to the calls. By hand: Actions → "Ride simulator" → Run workflow,
+# then pick your own ride. This is NOT device evidence (rule 2).
+on:
+  workflow_dispatch:
+    inputs:
+      speed:
+        description: Riding speed (km/h)
+        type: choice
+        options: ["0", "15", "20", "25", "30"]
+        default: "20"
+      metres:
+        description: Distance between the two phones (m)
+        type: choice
+        options: ["2", "10", "20", "30", "50", "75", "100"]
+        default: "30"
+      phone:
+        description: Where the phones are
+        type: choice
+        options: [pocket, handlebar]
+        default: pocket
+      mic:
+        description: Microphone cover
+        type: choice
+        options: [bare, cover, fur]
+        default: bare
+  push:
+    paths:
+      - tools/voice-bench/**
+      - '!tools/voice-bench/**.md'
+      - '!tools/voice-bench/results-*'
+      - .github/workflows/ride-simulator.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ride-simulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  BENCH_HOME: ${{ github.workspace }}/.bench
+  OUT: ${{ github.workspace }}/.ride
+
+jobs:
+  simulate:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:      # each machine makes the same audio, then counts the words in its own share
+          - { part: calls, share: 0, of: 3 }
+          - { part: calls, share: 1, of: 3 }
+          - { part: calls, share: 2, of: 3 }
+          - { part: wind, share: 0, of: 2 }
+          - { part: wind, share: 1, of: 2 }
+    name: ${{ matrix.part }} ${{ matrix.share }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: tools/voice-bench
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Cache speech, wind and models
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .bench
+          key: ride-bench-${{ hashFiles('tools/voice-bench/setup.sh', 'tools/voice-bench/requirements.txt') }}
+      - name: Install ffmpeg
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends ffmpeg
+      - name: Fetch data, build Opus
+        run: ./setup.sh
+      - name: Check the network model against the measured desk runs
+        run: $BENCH_HOME/venv/bin/python calibrate.py
+      - name: Two-way calls and groups
+        if: matrix.part == 'calls'
+        env:
+          OMP_NUM_THREADS: 1
+          RIDE_KMH: ${{ inputs.speed }}
+          RIDE_METRES: ${{ inputs.metres }}
+          RIDE_PHONE: ${{ inputs.phone }}
+          RIDE_MIC: ${{ inputs.mic }}
+        run: |
+          mkdir -p "$OUT"
+          $BENCH_HOME/venv/bin/python group.py "$OUT"
+          $BENCH_HOME/venv/bin/python ride.py calls "$OUT"
+          $BENCH_HOME/venv/bin/python ride.py samples "$OUT"
+      - name: Distance, headset sharing, delay, wind by speed
+        if: matrix.part == 'wind'
+        env:
+          OMP_NUM_THREADS: 1
+        run: |
+          $BENCH_HOME/venv/bin/python ride.py links "$OUT"
+          $BENCH_HOME/venv/bin/python ride.py voice "$OUT"
+      - name: Count the words each side understands
+        env:
+          OMP_NUM_THREADS: 1
+          SHARE: ${{ matrix.share }}
+          OF: ${{ matrix.of }}
+        run: |
+          pids=(); for i in 0 1 2 3; do $BENCH_HOME/venv/bin/python ride.py score "$OUT" $((SHARE * 4 + i)) $((OF * 4)) & pids+=($!); done
+          for p in "${pids[@]}"; do wait "$p"; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: part-${{ matrix.part }}-${{ matrix.share }}
+          include-hidden-files: true
+          path: |
+            .ride/*
+            !.ride/wav/**
+          retention-days: 30
+
+  report:
+    needs: simulate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: part-*
+          path: .ride
+      - name: Report
+        env:
+          RIDE_KMH: ${{ inputs.speed }}
+          RIDE_METRES: ${{ inputs.metres }}
+          RIDE_PHONE: ${{ inputs.phone }}
+          RIDE_MIC: ${{ inputs.mic }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install -q $(grep -E '^(numpy|scipy|numba)==' tools/voice-bench/requirements.txt)
+          "$RUNNER_TEMP/venv/bin/python" tools/voice-bench/ride.py report "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
+          mv "$OUT/part-calls-0/samples.html" "$OUT/"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ride-simulator
+          include-hidden-files: true
+          path: |
+            .ride/report.md
+            .ride/voice.csv
+            .ride/samples.html
+          retention-days: 30

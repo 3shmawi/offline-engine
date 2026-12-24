@@ -41,3 +41,7 @@ __pycache__/
 # Swift package build output and the copied core XCFramework
 ios/OfflineEngine/.build/
 ios/OfflineEngine/Frameworks/
+
+# Ride simulator working files
+.bench/
+.ride/

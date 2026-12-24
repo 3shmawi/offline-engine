@@ -1,0 +1,457 @@
+sentence,lang,wind,cleaner,word_accuracy
+0,ar,"20 km/h, bare",GTCRN half strength,0.0
+0,ar,"20 km/h, bare",dpdfnet2 full,0.222
+0,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.222
+0,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.0
+0,ar,"20 km/h, bare",dpdfnet8 full,0.0
+0,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.0
+0,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.0
+0,ar,"20 km/h, bare",no high-pass,0.0
+0,ar,"20 km/h, bare",plan: no denoiser,0.0
+0,ar,"30 km/h, cover",GTCRN half strength,0.444
+0,ar,"30 km/h, cover",dpdfnet2 full,0.667
+0,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.444
+0,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.444
+0,ar,"30 km/h, cover",dpdfnet8 full,0.444
+0,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.667
+0,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.556
+0,ar,"30 km/h, cover",no high-pass,0.333
+0,ar,"30 km/h, cover",plan: no denoiser,0.556
+0,ar,none,none,0.556
+1,ar,"20 km/h, bare",GTCRN half strength,0.625
+1,ar,"20 km/h, bare",dpdfnet2 full,0.562
+1,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.562
+1,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.5
+1,ar,"20 km/h, bare",dpdfnet8 full,0.438
+1,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.562
+1,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.562
+1,ar,"20 km/h, bare",no high-pass,0.562
+1,ar,"20 km/h, bare",plan: no denoiser,0.562
+1,ar,"30 km/h, cover",GTCRN half strength,0.688
+1,ar,"30 km/h, cover",dpdfnet2 full,0.688
+1,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.75
+1,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.688
+1,ar,"30 km/h, cover",dpdfnet8 full,0.688
+1,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.75
+1,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.562
+1,ar,"30 km/h, cover",no high-pass,0.688
+1,ar,"30 km/h, cover",plan: no denoiser,0.688
+1,ar,none,none,0.688
+2,ar,"20 km/h, bare",GTCRN half strength,0.667
+2,ar,"20 km/h, bare",dpdfnet2 full,0.8
+2,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.667
+2,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.733
+2,ar,"20 km/h, bare",dpdfnet8 full,0.733
+2,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.733
+2,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.733
+2,ar,"20 km/h, bare",no high-pass,0.667
+2,ar,"20 km/h, bare",plan: no denoiser,0.667
+2,ar,"30 km/h, cover",GTCRN half strength,0.733
+2,ar,"30 km/h, cover",dpdfnet2 full,0.8
+2,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.733
+2,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.733
+2,ar,"30 km/h, cover",dpdfnet8 full,0.733
+2,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.733
+2,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.733
+2,ar,"30 km/h, cover",no high-pass,0.733
+2,ar,"30 km/h, cover",plan: no denoiser,0.733
+2,ar,none,none,0.867
+3,ar,"20 km/h, bare",GTCRN half strength,0.636
+3,ar,"20 km/h, bare",dpdfnet2 full,0.455
+3,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.364
+3,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.545
+3,ar,"20 km/h, bare",dpdfnet8 full,0.455
+3,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.364
+3,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.364
+3,ar,"20 km/h, bare",no high-pass,0.636
+3,ar,"20 km/h, bare",plan: no denoiser,0.636
+3,ar,"30 km/h, cover",GTCRN half strength,0.545
+3,ar,"30 km/h, cover",dpdfnet2 full,0.455
+3,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.545
+3,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.636
+3,ar,"30 km/h, cover",dpdfnet8 full,0.545
+3,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.455
+3,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.545
+3,ar,"30 km/h, cover",no high-pass,0.545
+3,ar,"30 km/h, cover",plan: no denoiser,0.455
+3,ar,none,none,0.545
+4,ar,"20 km/h, bare",GTCRN half strength,0.733
+4,ar,"20 km/h, bare",dpdfnet2 full,0.867
+4,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.867
+4,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.733
+4,ar,"20 km/h, bare",dpdfnet8 full,0.933
+4,ar,"20 km/h, bare",dpdfnet8 max 12 dB,1.0
+4,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.933
+4,ar,"20 km/h, bare",no high-pass,0.667
+4,ar,"20 km/h, bare",plan: no denoiser,0.733
+4,ar,"30 km/h, cover",GTCRN half strength,0.933
+4,ar,"30 km/h, cover",dpdfnet2 full,0.867
+4,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.867
+4,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.933
+4,ar,"30 km/h, cover",dpdfnet8 full,0.933
+4,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.867
+4,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.933
+4,ar,"30 km/h, cover",no high-pass,0.867
+4,ar,"30 km/h, cover",plan: no denoiser,0.933
+4,ar,none,none,0.867
+5,ar,"20 km/h, bare",GTCRN half strength,0.7
+5,ar,"20 km/h, bare",dpdfnet2 full,0.8
+5,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.7
+5,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.7
+5,ar,"20 km/h, bare",dpdfnet8 full,0.9
+5,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.8
+5,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.7
+5,ar,"20 km/h, bare",no high-pass,0.7
+5,ar,"20 km/h, bare",plan: no denoiser,0.7
+5,ar,"30 km/h, cover",GTCRN half strength,0.8
+5,ar,"30 km/h, cover",dpdfnet2 full,0.9
+5,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.8
+5,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.8
+5,ar,"30 km/h, cover",dpdfnet8 full,0.9
+5,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.8
+5,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.8
+5,ar,"30 km/h, cover",no high-pass,0.9
+5,ar,"30 km/h, cover",plan: no denoiser,0.8
+5,ar,none,none,0.8
+6,ar,"20 km/h, bare",GTCRN half strength,0.0
+6,ar,"20 km/h, bare",dpdfnet2 full,0.286
+6,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.143
+6,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.143
+6,ar,"20 km/h, bare",dpdfnet8 full,0.143
+6,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.286
+6,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.0
+6,ar,"20 km/h, bare",no high-pass,0.429
+6,ar,"20 km/h, bare",plan: no denoiser,0.429
+6,ar,"30 km/h, cover",GTCRN half strength,0.571
+6,ar,"30 km/h, cover",dpdfnet2 full,0.286
+6,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.714
+6,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.714
+6,ar,"30 km/h, cover",dpdfnet8 full,0.429
+6,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.857
+6,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.571
+6,ar,"30 km/h, cover",no high-pass,0.571
+6,ar,"30 km/h, cover",plan: no denoiser,0.571
+6,ar,none,none,0.857
+7,ar,"20 km/h, bare",GTCRN half strength,0.652
+7,ar,"20 km/h, bare",dpdfnet2 full,0.565
+7,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.696
+7,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.565
+7,ar,"20 km/h, bare",dpdfnet8 full,0.739
+7,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.696
+7,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.739
+7,ar,"20 km/h, bare",no high-pass,0.652
+7,ar,"20 km/h, bare",plan: no denoiser,0.609
+7,ar,"30 km/h, cover",GTCRN half strength,0.87
+7,ar,"30 km/h, cover",dpdfnet2 full,0.826
+7,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.87
+7,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.87
+7,ar,"30 km/h, cover",dpdfnet8 full,0.739
+7,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.87
+7,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.826
+7,ar,"30 km/h, cover",no high-pass,0.87
+7,ar,"30 km/h, cover",plan: no denoiser,0.87
+7,ar,none,none,0.87
+8,ar,"20 km/h, bare",GTCRN half strength,0.692
+8,ar,"20 km/h, bare",dpdfnet2 full,0.615
+8,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.692
+8,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.615
+8,ar,"20 km/h, bare",dpdfnet8 full,0.538
+8,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.538
+8,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.538
+8,ar,"20 km/h, bare",no high-pass,0.462
+8,ar,"20 km/h, bare",plan: no denoiser,0.692
+8,ar,"30 km/h, cover",GTCRN half strength,0.769
+8,ar,"30 km/h, cover",dpdfnet2 full,0.769
+8,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.769
+8,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.769
+8,ar,"30 km/h, cover",dpdfnet8 full,0.923
+8,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.769
+8,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.692
+8,ar,"30 km/h, cover",no high-pass,0.769
+8,ar,"30 km/h, cover",plan: no denoiser,0.846
+8,ar,none,none,0.923
+9,ar,"20 km/h, bare",GTCRN half strength,0.591
+9,ar,"20 km/h, bare",dpdfnet2 full,0.545
+9,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.591
+9,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.682
+9,ar,"20 km/h, bare",dpdfnet8 full,0.5
+9,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.591
+9,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.545
+9,ar,"20 km/h, bare",no high-pass,0.636
+9,ar,"20 km/h, bare",plan: no denoiser,0.5
+9,ar,"30 km/h, cover",GTCRN half strength,0.682
+9,ar,"30 km/h, cover",dpdfnet2 full,0.727
+9,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.727
+9,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.682
+9,ar,"30 km/h, cover",dpdfnet8 full,0.636
+9,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.636
+9,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.682
+9,ar,"30 km/h, cover",no high-pass,0.636
+9,ar,"30 km/h, cover",plan: no denoiser,0.591
+9,ar,none,none,0.773
+10,ar,"20 km/h, bare",GTCRN half strength,0.867
+10,ar,"20 km/h, bare",dpdfnet2 full,0.8
+10,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.867
+10,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.867
+10,ar,"20 km/h, bare",dpdfnet8 full,1.0
+10,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.867
+10,ar,"20 km/h, bare",dpdfnet8 max 6 dB,1.0
+10,ar,"20 km/h, bare",no high-pass,0.867
+10,ar,"20 km/h, bare",plan: no denoiser,0.867
+10,ar,"30 km/h, cover",GTCRN half strength,1.0
+10,ar,"30 km/h, cover",dpdfnet2 full,0.933
+10,ar,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+10,ar,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+10,ar,"30 km/h, cover",dpdfnet8 full,0.933
+10,ar,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+10,ar,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+10,ar,"30 km/h, cover",no high-pass,1.0
+10,ar,"30 km/h, cover",plan: no denoiser,1.0
+10,ar,none,none,1.0
+11,ar,"20 km/h, bare",GTCRN half strength,0.533
+11,ar,"20 km/h, bare",dpdfnet2 full,0.733
+11,ar,"20 km/h, bare",dpdfnet2 max 12 dB,0.8
+11,ar,"20 km/h, bare",dpdfnet2 max 6 dB,0.8
+11,ar,"20 km/h, bare",dpdfnet8 full,0.8
+11,ar,"20 km/h, bare",dpdfnet8 max 12 dB,0.667
+11,ar,"20 km/h, bare",dpdfnet8 max 6 dB,0.8
+11,ar,"20 km/h, bare",no high-pass,0.667
+11,ar,"20 km/h, bare",plan: no denoiser,0.6
+11,ar,"30 km/h, cover",GTCRN half strength,0.8
+11,ar,"30 km/h, cover",dpdfnet2 full,0.8
+11,ar,"30 km/h, cover",dpdfnet2 max 12 dB,0.8
+11,ar,"30 km/h, cover",dpdfnet2 max 6 dB,0.8
+11,ar,"30 km/h, cover",dpdfnet8 full,0.733
+11,ar,"30 km/h, cover",dpdfnet8 max 12 dB,0.8
+11,ar,"30 km/h, cover",dpdfnet8 max 6 dB,0.8
+11,ar,"30 km/h, cover",no high-pass,0.733
+11,ar,"30 km/h, cover",plan: no denoiser,0.733
+11,ar,none,none,0.8
+12,en,"20 km/h, bare",GTCRN half strength,0.385
+12,en,"20 km/h, bare",dpdfnet2 full,0.462
+12,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.577
+12,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.577
+12,en,"20 km/h, bare",dpdfnet8 full,0.577
+12,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.615
+12,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.615
+12,en,"20 km/h, bare",no high-pass,0.615
+12,en,"20 km/h, bare",plan: no denoiser,0.654
+12,en,"30 km/h, cover",GTCRN half strength,0.885
+12,en,"30 km/h, cover",dpdfnet2 full,0.654
+12,en,"30 km/h, cover",dpdfnet2 max 12 dB,0.846
+12,en,"30 km/h, cover",dpdfnet2 max 6 dB,0.808
+12,en,"30 km/h, cover",dpdfnet8 full,0.808
+12,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.808
+12,en,"30 km/h, cover",dpdfnet8 max 6 dB,0.846
+12,en,"30 km/h, cover",no high-pass,0.885
+12,en,"30 km/h, cover",plan: no denoiser,0.846
+12,en,none,none,0.962
+13,en,"20 km/h, bare",GTCRN half strength,0.963
+13,en,"20 km/h, bare",dpdfnet2 full,0.926
+13,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.926
+13,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.963
+13,en,"20 km/h, bare",dpdfnet8 full,0.889
+13,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.926
+13,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.926
+13,en,"20 km/h, bare",no high-pass,0.926
+13,en,"20 km/h, bare",plan: no denoiser,0.963
+13,en,"30 km/h, cover",GTCRN half strength,0.926
+13,en,"30 km/h, cover",dpdfnet2 full,0.926
+13,en,"30 km/h, cover",dpdfnet2 max 12 dB,0.926
+13,en,"30 km/h, cover",dpdfnet2 max 6 dB,0.926
+13,en,"30 km/h, cover",dpdfnet8 full,0.926
+13,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.889
+13,en,"30 km/h, cover",dpdfnet8 max 6 dB,0.926
+13,en,"30 km/h, cover",no high-pass,0.926
+13,en,"30 km/h, cover",plan: no denoiser,0.889
+13,en,none,none,0.926
+14,en,"20 km/h, bare",GTCRN half strength,0.867
+14,en,"20 km/h, bare",dpdfnet2 full,1.0
+14,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.8
+14,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.867
+14,en,"20 km/h, bare",dpdfnet8 full,0.933
+14,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.8
+14,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.8
+14,en,"20 km/h, bare",no high-pass,0.867
+14,en,"20 km/h, bare",plan: no denoiser,0.867
+14,en,"30 km/h, cover",GTCRN half strength,0.867
+14,en,"30 km/h, cover",dpdfnet2 full,1.0
+14,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+14,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+14,en,"30 km/h, cover",dpdfnet8 full,1.0
+14,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+14,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+14,en,"30 km/h, cover",no high-pass,1.0
+14,en,"30 km/h, cover",plan: no denoiser,1.0
+14,en,none,none,1.0
+15,en,"20 km/h, bare",GTCRN half strength,1.0
+15,en,"20 km/h, bare",dpdfnet2 full,1.0
+15,en,"20 km/h, bare",dpdfnet2 max 12 dB,1.0
+15,en,"20 km/h, bare",dpdfnet2 max 6 dB,1.0
+15,en,"20 km/h, bare",dpdfnet8 full,1.0
+15,en,"20 km/h, bare",dpdfnet8 max 12 dB,1.0
+15,en,"20 km/h, bare",dpdfnet8 max 6 dB,1.0
+15,en,"20 km/h, bare",no high-pass,1.0
+15,en,"20 km/h, bare",plan: no denoiser,1.0
+15,en,"30 km/h, cover",GTCRN half strength,1.0
+15,en,"30 km/h, cover",dpdfnet2 full,1.0
+15,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+15,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+15,en,"30 km/h, cover",dpdfnet8 full,1.0
+15,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.955
+15,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+15,en,"30 km/h, cover",no high-pass,1.0
+15,en,"30 km/h, cover",plan: no denoiser,1.0
+15,en,none,none,1.0
+16,en,"20 km/h, bare",GTCRN half strength,0.955
+16,en,"20 km/h, bare",dpdfnet2 full,0.909
+16,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.909
+16,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.909
+16,en,"20 km/h, bare",dpdfnet8 full,0.909
+16,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.955
+16,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.818
+16,en,"20 km/h, bare",no high-pass,0.909
+16,en,"20 km/h, bare",plan: no denoiser,0.864
+16,en,"30 km/h, cover",GTCRN half strength,0.955
+16,en,"30 km/h, cover",dpdfnet2 full,0.909
+16,en,"30 km/h, cover",dpdfnet2 max 12 dB,0.955
+16,en,"30 km/h, cover",dpdfnet2 max 6 dB,0.955
+16,en,"30 km/h, cover",dpdfnet8 full,0.909
+16,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.955
+16,en,"30 km/h, cover",dpdfnet8 max 6 dB,0.955
+16,en,"30 km/h, cover",no high-pass,0.955
+16,en,"30 km/h, cover",plan: no denoiser,0.909
+16,en,none,none,0.955
+17,en,"20 km/h, bare",GTCRN half strength,0.939
+17,en,"20 km/h, bare",dpdfnet2 full,0.97
+17,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.97
+17,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.97
+17,en,"20 km/h, bare",dpdfnet8 full,0.97
+17,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.97
+17,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.97
+17,en,"20 km/h, bare",no high-pass,0.939
+17,en,"20 km/h, bare",plan: no denoiser,0.939
+17,en,"30 km/h, cover",GTCRN half strength,1.0
+17,en,"30 km/h, cover",dpdfnet2 full,1.0
+17,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+17,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+17,en,"30 km/h, cover",dpdfnet8 full,1.0
+17,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+17,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+17,en,"30 km/h, cover",no high-pass,1.0
+17,en,"30 km/h, cover",plan: no denoiser,1.0
+17,en,none,none,1.0
+18,en,"20 km/h, bare",GTCRN half strength,0.829
+18,en,"20 km/h, bare",dpdfnet2 full,0.857
+18,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.914
+18,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.8
+18,en,"20 km/h, bare",dpdfnet8 full,0.914
+18,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.886
+18,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.743
+18,en,"20 km/h, bare",no high-pass,0.771
+18,en,"20 km/h, bare",plan: no denoiser,0.829
+18,en,"30 km/h, cover",GTCRN half strength,1.0
+18,en,"30 km/h, cover",dpdfnet2 full,1.0
+18,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+18,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+18,en,"30 km/h, cover",dpdfnet8 full,1.0
+18,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+18,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+18,en,"30 km/h, cover",no high-pass,1.0
+18,en,"30 km/h, cover",plan: no denoiser,1.0
+18,en,none,none,1.0
+19,en,"20 km/h, bare",GTCRN half strength,1.0
+19,en,"20 km/h, bare",dpdfnet2 full,0.958
+19,en,"20 km/h, bare",dpdfnet2 max 12 dB,1.0
+19,en,"20 km/h, bare",dpdfnet2 max 6 dB,1.0
+19,en,"20 km/h, bare",dpdfnet8 full,1.0
+19,en,"20 km/h, bare",dpdfnet8 max 12 dB,1.0
+19,en,"20 km/h, bare",dpdfnet8 max 6 dB,1.0
+19,en,"20 km/h, bare",no high-pass,1.0
+19,en,"20 km/h, bare",plan: no denoiser,1.0
+19,en,"30 km/h, cover",GTCRN half strength,1.0
+19,en,"30 km/h, cover",dpdfnet2 full,1.0
+19,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+19,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+19,en,"30 km/h, cover",dpdfnet8 full,1.0
+19,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+19,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+19,en,"30 km/h, cover",no high-pass,1.0
+19,en,"30 km/h, cover",plan: no denoiser,1.0
+19,en,none,none,1.0
+20,en,"20 km/h, bare",GTCRN half strength,0.643
+20,en,"20 km/h, bare",dpdfnet2 full,0.714
+20,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.643
+20,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.643
+20,en,"20 km/h, bare",dpdfnet8 full,0.714
+20,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.857
+20,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.786
+20,en,"20 km/h, bare",no high-pass,0.643
+20,en,"20 km/h, bare",plan: no denoiser,0.643
+20,en,"30 km/h, cover",GTCRN half strength,1.0
+20,en,"30 km/h, cover",dpdfnet2 full,1.0
+20,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+20,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+20,en,"30 km/h, cover",dpdfnet8 full,1.0
+20,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+20,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+20,en,"30 km/h, cover",no high-pass,1.0
+20,en,"30 km/h, cover",plan: no denoiser,1.0
+20,en,none,none,1.0
+21,en,"20 km/h, bare",GTCRN half strength,0.867
+21,en,"20 km/h, bare",dpdfnet2 full,1.0
+21,en,"20 km/h, bare",dpdfnet2 max 12 dB,1.0
+21,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.867
+21,en,"20 km/h, bare",dpdfnet8 full,1.0
+21,en,"20 km/h, bare",dpdfnet8 max 12 dB,1.0
+21,en,"20 km/h, bare",dpdfnet8 max 6 dB,1.0
+21,en,"20 km/h, bare",no high-pass,0.8
+21,en,"20 km/h, bare",plan: no denoiser,0.8
+21,en,"30 km/h, cover",GTCRN half strength,1.0
+21,en,"30 km/h, cover",dpdfnet2 full,1.0
+21,en,"30 km/h, cover",dpdfnet2 max 12 dB,1.0
+21,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+21,en,"30 km/h, cover",dpdfnet8 full,1.0
+21,en,"30 km/h, cover",dpdfnet8 max 12 dB,1.0
+21,en,"30 km/h, cover",dpdfnet8 max 6 dB,1.0
+21,en,"30 km/h, cover",no high-pass,1.0
+21,en,"30 km/h, cover",plan: no denoiser,1.0
+21,en,none,none,1.0
+22,en,"20 km/h, bare",GTCRN half strength,0.789
+22,en,"20 km/h, bare",dpdfnet2 full,0.684
+22,en,"20 km/h, bare",dpdfnet2 max 12 dB,0.789
+22,en,"20 km/h, bare",dpdfnet2 max 6 dB,0.789
+22,en,"20 km/h, bare",dpdfnet8 full,0.684
+22,en,"20 km/h, bare",dpdfnet8 max 12 dB,0.789
+22,en,"20 km/h, bare",dpdfnet8 max 6 dB,0.789
+22,en,"20 km/h, bare",no high-pass,0.789
+22,en,"20 km/h, bare",plan: no denoiser,0.789
+22,en,"30 km/h, cover",GTCRN half strength,0.895
+22,en,"30 km/h, cover",dpdfnet2 full,0.895
+22,en,"30 km/h, cover",dpdfnet2 max 12 dB,0.895
+22,en,"30 km/h, cover",dpdfnet2 max 6 dB,0.895
+22,en,"30 km/h, cover",dpdfnet8 full,0.895
+22,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.895
+22,en,"30 km/h, cover",dpdfnet8 max 6 dB,0.895
+22,en,"30 km/h, cover",no high-pass,0.895
+22,en,"30 km/h, cover",plan: no denoiser,0.842
+22,en,none,none,0.895
+23,en,"20 km/h, bare",GTCRN half strength,1.0
+23,en,"20 km/h, bare",dpdfnet2 full,1.0
+23,en,"20 km/h, bare",dpdfnet2 max 12 dB,1.0
+23,en,"20 km/h, bare",dpdfnet2 max 6 dB,1.0
+23,en,"20 km/h, bare",dpdfnet8 full,0.938
+23,en,"20 km/h, bare",dpdfnet8 max 12 dB,1.0
+23,en,"20 km/h, bare",dpdfnet8 max 6 dB,1.0
+23,en,"20 km/h, bare",no high-pass,0.969
+23,en,"20 km/h, bare",plan: no denoiser,1.0
+23,en,"30 km/h, cover",GTCRN half strength,1.0
+23,en,"30 km/h, cover",dpdfnet2 full,1.0
+23,en,"30 km/h, cover",dpdfnet2 max 12 dB,0.938
+23,en,"30 km/h, cover",dpdfnet2 max 6 dB,1.0
+23,en,"30 km/h, cover",dpdfnet8 full,0.938
+23,en,"30 km/h, cover",dpdfnet8 max 12 dB,0.938
+23,en,"30 km/h, cover",dpdfnet8 max 6 dB,0.938
+23,en,"30 km/h, cover",no high-pass,0.938
+23,en,"30 km/h, cover",plan: no denoiser,0.938
+23,en,none,none,0.938
