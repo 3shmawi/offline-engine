@@ -74,7 +74,7 @@ L2CAP channels are opened **without encryption**: Android `createInsecureL2capCh
 ```
 ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,
 sent,echo_recv,rtt_p50_ms,rtt_p95_ms,rtt_max_ms,echo_loss_pct,
-fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load
+fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,headset_load,stop
 ```
 
 - **echo_loss_pct:** packets sent in the window whose ECHO never arrived within 2 s.
@@ -82,5 +82,9 @@ fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,rssi_dbm,battery_pct,heads
 - **fwd_jitter_ms:** RFC 3550-style interarrival jitter, averaged over origins.
 - **app_state:** `foreground`, `background` or `locked`.
 - **headset_load:** `1` when the call-mode audio session is active (HFP routed to a headset if one is connected).
+- **rssi_dbm:** the member's signal from the host. On Wi-Fi only an Android member can read it (see `docs/dependencies.md`).
+- **stop:** range test only: the stop being measured, for example `30 m pocket`. Empty while walking, and in every other test. Logs from builds before 2026-12-24 don't have this column.
 
-`events.csv` columns: `ts_iso,elapsed_s,event,detail`. Events: `start`, `stop`, `peer_connected`, `peer_disconnected`, `error`, `app_state`, `route_change`, and so on.
+A range test also writes `arrivals.csv`, one row per DATA packet received from another device: `origin,seq,sent_us,arrival_us`. `sent_us` is on the sender's clock; `arrival_us` counts from the start of the receiver's log, like `elapsed_s`. Only differences between the two mean anything. It makes the walk replayable: which voice frames arrived in time can be worked out for any voice settings.
+
+`events.csv` columns: `ts_iso,elapsed_s,event,detail`. Events: `start`, `stop`, `range`, `range_result`, `peer_connected`, `peer_disconnected`, `error`, `app_state`, `route_change`, and so on.

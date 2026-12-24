@@ -14,7 +14,6 @@ public final class QuickSummary: @unchecked Sendable {
     public static let connectedTargetPct = 95.0
     public static let lossTargetPct = 1.0
     public static let rttTargetMs = 150
-    public static let maxRttMs = 5_000 // echoes later than 2 s already count as lost
     public static let maxTailS = 30
 
     private let lock = NSLock()
@@ -25,7 +24,7 @@ public final class QuickSummary: @unchecked Sendable {
     private var echoes = 0
     private var lossWeighted = 0.0
     private var lossWeight = 0
-    private var rttHistogram = [Int](repeating: 0, count: maxRttMs + 1) // 1 ms buckets, rounded up
+    private var rtts = RttHistogram()
 
     private var tailS = 0
     private var tailLossWeighted = 0.0
@@ -58,15 +57,7 @@ public final class QuickSummary: @unchecked Sendable {
             keepTail() // data came back, so that silence was a real gap
             if let l = snap.echoLossPct { lossWeighted += l * Double(snap.sent); lossWeight += snap.sent }
         }
-        for rtt in snap.rttsMs { rttHistogram[min(max(Int(rtt.rounded(.up)), 0), Self.maxRttMs)] += 1 }
-    }
-
-    private func rttP95() -> Int? {
-        let total = rttHistogram.reduce(0, +)
-        guard total > 0 else { return nil }
-        let rank = Int((0.95 * Double(total)).rounded(.up))
-        var seen = 0
-        return rttHistogram.firstIndex { seen += $0; return seen >= rank }
+        rtts.add(snap.rttsMs)
     }
 
     public struct Result: Sendable {
@@ -80,7 +71,7 @@ public final class QuickSummary: @unchecked Sendable {
         if tailS > Self.maxTailS { keepTail() }
         var reasons = [String]()
         let loss = lossWeight > 0 ? lossWeighted / Double(lossWeight) : nil
-        let p95 = rttP95()
+        let p95 = rtts.p95()
         let afterConnect = firstConnectS.map { seconds - $0 + 1 } ?? 0
         let connectedPct = afterConnect > 0 ? 100.0 * Double(connectedSeconds) / Double(afterConnect) : 0
         if let first = firstConnectS {

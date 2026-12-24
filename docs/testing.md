@@ -21,6 +21,42 @@ The Android phone always hosts and the iPhone always joins: that is the setup th
 
 A quick-test PASS is **not** gate G1. G1 also needs the locked, 30-minute and headset runs in Step 2. It does show whether the cross-platform link works, in minutes.
 
+## Range test: 2 people, about 30 minutes
+
+It answers one question: **does Wi-Fi still carry voice at 50 m with the phones in pockets, or does Bluetooth?** Each link takes 12 minutes. The app leads the walk, so nobody has to touch a phone at a stop, except to move it between pocket and handlebar.
+
+1. Install the same build on both phones (see Quick test, step 1). Disconnect Bluetooth headsets: this test is about the link alone.
+2. Pick an open, straight stretch. Mark 10, 30 and 50 m from the person who stands still (about 13, 40 and 65 steps).
+3. Stand side by side. Tap **Range test: Wi-Fi** on both phones, Android first. The Android phone hosts. For two Android phones, tick **This phone joins** on one. For two iPhones, switch on **This iPhone hosts** on one (Bluetooth only).
+4. Both phones beep when they are connected. That and every later beep means **go to the next stop**. There are 40 s to get there and 2¼ minutes of measuring:
+
+   | Stop | Distance | Both phones are |
+   |---|---|---|
+   | 1 | 10 m | in a pocket, locked |
+   | 2 | 30 m | in a pocket, locked |
+   | 3 | 50 m | on the handlebar, or held in front |
+   | 4 | 50 m | in a pocket, locked |
+
+   While measuring, both people keep walking slowly in a small circle. Standing still can hide or exaggerate a problem, because the signal changes from one step to the next and with where the body is.
+5. After the last beep, tap **Share logs** on both phones and keep both zips.
+6. Do the same with **Range test: Bluetooth**.
+
+Each phone shows the voice **it** would have lost at each stop, so look at both. ✅ means at most 2 % at 10 m and 5 % further away (tests T5 and T13), and a round trip p95 of at most 300 ms.
+
+| Result | Decision |
+|---|---|
+| Wi-Fi is ✅ at 50 m in a pocket, on both phones | voice goes on Wi-Fi |
+| Wi-Fi is ❌ only at 50 m in a pocket | Wi-Fi, with a 30 m limit in a pocket and 50 m on the handlebar |
+| Wi-Fi is ❌ at 30 m in a pocket | phones on the handlebar, or Bluetooth for two riders if it did better there |
+
+Then run the analysis (below). It repeats the verdict from the logs of both phones and adds the signal.
+
+What the test does not tell:
+- **Signal on Wi-Fi** is only recorded by an Android phone that joins. An iPhone and an Android host can't read it, so for that pair use the loss. The Bluetooth run gives the signal at the same stops.
+- **The hotspot's band** is only readable from Android 16 on the host, or by a joining Android phone. Other pairs log `band=unknown`.
+- **Bluetooth looks slightly worse than it will be.** The probe sends old packets late; the voice code drops them and catches up.
+- It is a walk, not a ride, and only two phones. It does not replace Step 4 or gates G1 and G2.
+
 ## Before you start
 
 - Install the spike apps on every device (`spikes/README.md`). Grant every permission on first start.

@@ -8,6 +8,8 @@ They measure; they don't try to be the product.
 
 **Fastest start:** each app has **Quick test** buttons. Tap the same test on an Android phone (it hosts) and an iPhone (it joins). After 3 minutes both show PASS/FAIL. See `docs/testing.md` → Quick test.
 
+**How far does each link reach?** The **Range test** buttons run a guided 12-minute walk per link (10, 30 and 50 m) and show the voice lost at each stop. See `docs/testing.md` → Range test.
+
 The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../docs/testing.md](../docs/testing.md).
 
 | | Android (`android-spike/`) | iPhone (`ios-spike/`) |
@@ -18,6 +20,7 @@ The protocol is in [PROTOCOL.md](PROTOCOL.md). The field procedure is in [../doc
 | Wi-Fi member | yes | yes (joins the Android hotspot) |
 | Call-mode audio load (HFP headset) | "Headset load" checkbox | "Audio session" toggle (on by default — it is also what keeps the app running when locked) |
 | Keeps running locked | foreground service + wake lock | `audio` + Bluetooth background modes |
+| Wi-Fi signal and band in the logs | as member only | **no** (iOS gives apps neither) |
 | Logs | Share logs → zip | Share logs → zip, or the Files app → OE Spike → logs |
 | Minimum OS | Android 10 (API 29) | iOS 16 |
 
@@ -80,4 +83,4 @@ CI (`.github/workflows/spike.yml`) runs all of these, lints the Android app, and
 python3 tools/harness/analyze.py path/to/oe-spike-logs-*.zip --distance 30 --markdown evidence/stage-1/data/summary.md
 ```
 
-This prints one row per device session: loss, RTT p50/p95/max, jitter, disconnects, longest reconnect, battery %/h. Each row gets a PASS / FAIL / INCOMPLETE verdict against test T5.
+This prints one row per device session: loss, RTT p50/p95/max, jitter, disconnects, longest reconnect, battery %/h. Each row gets a PASS / FAIL / INCOMPLETE verdict against test T5. A range test also gets one row per stop.

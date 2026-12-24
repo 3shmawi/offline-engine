@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private lateinit var headset: CheckBox
     private lateinit var manualWifi: EditText
     private lateinit var status: TextView
+    private lateinit var rangeJoin: CheckBox
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +59,22 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "Quick test: Wi-Fi hotspot"
             setOnClickListener { startQuick(TransportKind.WIFI) }
+        })
+        root.addView(title("Range test (12 min per link)"))
+        root.addView(TextView(this).apply {
+            text = "Disconnect headsets. Start side by side: tap the same link on both phones. Then one rider stands and " +
+                "the other walks. A beep means: go to the next stop (10 m, 30 m, 50 m, 50 m). Both carry the phone where " +
+                "the screen says. At each stop, keep walking slowly in a small circle."
+        })
+        rangeJoin = CheckBox(this).apply { text = "This phone joins (another Android hosts)" }
+        root.addView(rangeJoin)
+        root.addView(Button(this).apply {
+            text = "Range test: Bluetooth"
+            setOnClickListener { startRange(TransportKind.BLE) }
+        })
+        root.addView(Button(this).apply {
+            text = "Range test: Wi-Fi hotspot"
+            setOnClickListener { startRange(TransportKind.WIFI) }
         })
         root.addView(title("Advanced"))
         root.addView(title("Transport"))
@@ -114,7 +131,7 @@ class MainActivity : Activity() {
             val s = SpikeService.current
             status.text = when {
                 SpikeService.lastError != null -> "ERROR: ${SpikeService.lastError}\n\n${s?.lastLine ?: ""}"
-                s == null && SpikeService.lastResult != null -> "Quick test finished\n\n${SpikeService.lastResult}"
+                s == null && SpikeService.lastResult != null -> "Test finished\n\n${SpikeService.lastResult}"
                 s == null -> "Not running."
                 else -> s.lastLine
             }
@@ -137,11 +154,21 @@ class MainActivity : Activity() {
         return p.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
     }
 
-    private var pendingQuick: TransportKind? = null
+    /** A one-tap test, kept while the permission dialogs are open. */
+    private var pendingTest: SpikeConfig? = null
+
+    private fun deviceLabel() = label.text.toString().ifBlank { Build.MODEL }
 
     /** Quick test: Android always hosts, 3 minutes, default traffic, verdict at the end. */
     private fun startQuick(transport: TransportKind) {
-        pendingQuick = transport
+        pendingTest = SpikeConfig(transport, Role.HOST, deviceLabel(), durationS = QUICK_TEST_S, quick = true)
+        startSession()
+    }
+
+    /** Range test: the walk of [RangeTest]; it ends by itself. */
+    private fun startRange(transport: TransportKind) {
+        val role = if (rangeJoin.isChecked) Role.MEMBER else Role.HOST
+        pendingTest = SpikeConfig(transport, role, deviceLabel(), range = true)
         startSession()
     }
 
@@ -151,21 +178,15 @@ class MainActivity : Activity() {
             requestPermissions(missing.toTypedArray(), 1)
             return
         }
-        pendingQuick?.let { transport ->
-            pendingQuick = null
-            SpikeService.start(this, SpikeConfig(
-                transport = transport,
-                role = Role.HOST,
-                label = label.text.toString().ifBlank { Build.MODEL },
-                durationS = QUICK_TEST_S,
-                quick = true,
-            ))
+        pendingTest?.let {
+            pendingTest = null
+            SpikeService.start(this, it)
             return
         }
         val config = SpikeConfig(
             transport = if (transportBle.isChecked) TransportKind.BLE else TransportKind.WIFI,
             role = if (roleHost.isChecked) Role.HOST else Role.MEMBER,
-            label = label.text.toString().ifBlank { Build.MODEL },
+            label = deviceLabel(),
             packetSize = packetSize.text.toString().toIntOrNull()?.coerceIn(Packet.HEADER_SIZE, 1000) ?: 70,
             rateHz = rate.text.toString().toIntOrNull()?.coerceIn(1, 200) ?: 50,
             sending = sending.isChecked,

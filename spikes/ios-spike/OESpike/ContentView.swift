@@ -20,6 +20,15 @@ final class SpikeModel: ObservableObject {
         run(c)
     }
 
+    /// Range test: the walk of `RangeTest`; it ends by itself. The iPhone joins unless `hosting`.
+    func startRange(_ transport: TransportKind, hosting: Bool) {
+        var c = SpikeConfig(label: config.label)
+        c.transport = transport
+        c.role = hosting ? .host : .member
+        c.range = true
+        run(c)
+    }
+
     func start() {
         run(config)
     }
@@ -31,10 +40,10 @@ final class SpikeModel: ObservableObject {
         do {
             let s = try Session(config: c)
             s.onStatus = { [weak self] text in self?.status = text }
-            s.onFinished = { [weak self] result in
-                guard let self else { return }
+            s.onFinished = { [weak self, weak s] result in
+                guard let self, let s, self.session === s else { return } // stopped or restarted meanwhile
                 self.stop()
-                self.status = "Quick test finished\n\n" + result
+                self.status = "Test finished\n\n" + result
             }
             s.begin()
             session = s
@@ -59,6 +68,7 @@ final class SpikeModel: ObservableObject {
 
 struct ContentView: View {
     @StateObject private var model = SpikeModel()
+    @State private var rangeHosting = false
 
     var body: some View {
         NavigationStack {
@@ -72,6 +82,16 @@ struct ContentView: View {
                         .buttonStyle(.borderedProminent)
                 } header: {
                     Text("Quick test")
+                }
+                Section("Range test (12 min per link)") {
+                    Text("Disconnect headsets. Start side by side: tap the same link on both phones. Then one rider stands and the other walks. A beep means: go to the next stop (10 m, 30 m, 50 m, 50 m). Both carry the phone where the screen says. At each stop, keep walking slowly in a small circle.")
+                        .font(.footnote)
+                    Toggle("This iPhone hosts (two iPhones, Bluetooth only)", isOn: $rangeHosting)
+                    Button("Range test: Bluetooth") { model.startRange(.ble, hosting: rangeHosting) }
+                        .buttonStyle(.borderedProminent)
+                    Button("Range test: Wi-Fi (join Android hotspot)") { model.startRange(.wifi, hosting: false) }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(rangeHosting)
                 }
                 Section("Transport and role") {
                     Picker("Transport", selection: $model.config.transport) {

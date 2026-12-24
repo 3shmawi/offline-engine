@@ -89,7 +89,7 @@ class SpikeService : Service() {
         @Volatile var current: Session? = null
             private set
         @Volatile var lastError: String? = null
-        /** Verdict of the last finished quick test (kept after the session stops). */
+        /** Verdict of the last finished quick test or range test (kept after the session stops). */
         @Volatile var lastResult: String? = null
         @Volatile private var pendingConfig: SpikeConfig? = null
 

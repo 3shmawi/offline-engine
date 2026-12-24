@@ -6,6 +6,8 @@ Usage:
 
 LOGS can be session folders (containing metrics.csv + events.csv), parent folders, or the
 .zip files exported by the spike apps' "Share logs" button.
+
+Range tests (sessions with a `stop` column) also get one row per stop of the walk.
 """
 from __future__ import annotations
 
@@ -24,12 +26,19 @@ LOSS_TARGET_PCT = {10: 2.0, 30: 5.0, 50: 5.0}
 RTT_P95_TARGET_MS = 300.0  # p95 one-way <= 150 ms, measured as RTT
 MIN_DURATION_S = 30 * 60
 
+# Range test: which 20 ms voice frames would have been playable? The two numbers follow the
+# voice library's defaults (ov_defaults in voice/src/packet.c).
+VOICE_COPIES = {"wifi": 3, "ble": 0}  # older frames repeated in every packet
+VOICE_WAIT_MS = 140.0  # a frame this much later than the fastest packet is too late
+FRAME_MS = 20.0
+
 
 @dataclass
 class Session:
     name: str
     metrics: list[dict]
     events: list[dict]
+    arrivals: list[dict] = field(default_factory=list)
     summary: dict = field(default_factory=dict)
 
 
@@ -49,11 +58,13 @@ def load(paths: list[str]) -> list[Session]:
                     m = z.read(f"{prefix}metrics.csv").decode()
                     names = set(z.namelist())
                     e = z.read(f"{prefix}events.csv").decode() if f"{prefix}events.csv" in names else ""
-                    sessions.append(Session(f"{p.name}:{d}", _read_csv(m), _read_csv(e)))
+                    a = z.read(f"{prefix}arrivals.csv").decode() if f"{prefix}arrivals.csv" in names else ""
+                    sessions.append(Session(f"{p.name}:{d}", _read_csv(m), _read_csv(e), _read_csv(a)))
         elif (p / "metrics.csv").exists():
-            ev = p / "events.csv"
+            ev, ar = p / "events.csv", p / "arrivals.csv"
             sessions.append(Session(p.name, _read_csv((p / "metrics.csv").read_text()),
-                                    _read_csv(ev.read_text()) if ev.exists() else []))
+                                    _read_csv(ev.read_text()) if ev.exists() else [],
+                                    _read_csv(ar.read_text()) if ar.exists() else []))
         elif p.is_dir():
             sessions += load([str(c) for c in sorted(p.iterdir()) if c.is_dir() or c.suffix == ".zip"])
     return sessions
@@ -172,6 +183,72 @@ def verdict(sm: dict, distance: int | None) -> tuple[str, list[str]]:
     return "PASS", reasons
 
 
+def voice_lost_pct(arrivals: list[dict], start_s: float, end_s: float, copies: int) -> float | None:
+    """Share of the other phone's 20 ms voice frames that could not be played on time.
+
+    The apps' RangeTest shows the same number on the screen. A probe packet stands for a voice packet with one new frame and `copies` older ones. The
+    fastest packet of the window sets the delay; a frame is played when it, or a copy of it,
+    arrives at most VOICE_WAIT_MS after that. Frames never sent (no connection) count as lost.
+    """
+    rows = [((r["origin"], int(r["seq"])), int(r["sent_us"]) / 1000, int(r["arrival_us"]) / 1000) for r in arrivals]
+    near = [(key, s, a) for key, s, a in rows if start_s * 1000 <= a < end_s * 1000 + VOICE_WAIT_MS]
+    if not near:
+        return 100.0
+    fastest = min(a - s for _, s, a in near)
+    played = set()
+    for (origin, seq), sent, arrival in near:
+        for back in range(copies + 1):
+            due = sent - back * FRAME_MS + fastest
+            if start_s * 1000 <= due < end_s * 1000 and arrival - due <= VOICE_WAIT_MS:
+                played.add((origin, seq - back))
+    return max(0.0, 100 * (1 - len(played) / ((end_s - start_s) * 1000 / FRAME_MS)))
+
+
+def stops(s: Session) -> list[dict]:
+    """One summary per stop of a range test, in walking order."""
+    out: dict[str, list[dict]] = {}
+    for r in s.metrics:
+        if r.get("stop"):
+            out.setdefault(r["stop"], []).append(r)
+    result = []
+    for label, rows in out.items():
+        start, end = (_f(rows[0], "elapsed_s") or 0) - 1, _f(rows[-1], "elapsed_s") or 0
+        connected = [r for r in rows if (_f(r, "peers") or 0) > 0]
+        per_s = statistics.median(_f(r, "sent") or 0 for r in connected) if connected else 0
+        # Nothing is sent without a connection, so those seconds are filled in as lost.
+        expected = sum(_f(r, "sent") or 0 for r in connected) + per_s * (len(rows) - len(connected))
+        back = sum(_f(r, "echo_recv") or 0 for r in rows)
+        p95s = sorted(v for r in connected if (v := _f(r, "rtt_p95_ms")) is not None)
+        signal = [v for r in connected if (v := _f(r, "rssi_dbm")) is not None]
+        copies = VOICE_COPIES.get(rows[0].get("transport", ""), 0)
+        voice = voice_lost_pct(s.arrivals, start, end, copies) if s.arrivals else None
+        result.append({
+            "device": rows[0].get("device"), "transport": rows[0].get("transport"), "stop": label,
+            "voice_lost_pct": _round(voice),
+            "round_trip_lost_pct": _round(max(0.0, 100 * (1 - back / expected))) if expected else 100.0,
+            "rtt_p95_ms": _round(p95s[int(0.95 * (len(p95s) - 1))]) if p95s else None,
+            "signal_dbm": _round(statistics.median(signal)) if signal else None,
+            "locked_pct": _round(100 * sum(r.get("app_state") == "locked" for r in rows) / len(rows)),
+        })
+    return result
+
+
+STOP_COLUMNS = ["device", "transport", "stop", "voice_lost_pct", "round_trip_lost_pct", "rtt_p95_ms",
+                "signal_dbm", "locked_pct"]
+
+
+def stops_markdown(sessions: list[Session]) -> str:
+    rows = [r for s in sessions for r in stops(s)]
+    if not rows:
+        return ""
+    lines = ["", "## Range test", "", "| " + " | ".join(STOP_COLUMNS) + " |", "|" + "---|" * len(STOP_COLUMNS)]
+    lines += ["| " + " | ".join("" if r[c] is None else str(r[c]) for c in STOP_COLUMNS) + " |" for r in rows]
+    lines += ["", "- `voice_lost_pct`: what this phone would not have heard, with the voice code's backup copies "
+              f"and a {VOICE_WAIT_MS:.0f} ms wait. This is the number that decides the link (target ≤ 5 % at 50 m).",
+              "- `round_trip_lost_pct`: single packets lost there or back, without any repair."]
+    return "\n".join(lines) + "\n"
+
+
 COLUMNS = ["device", "platform", "transport", "role", "duration_s", "connected_pct", "peers_max",
            "sent_per_s", "echo_loss_pct", "fwd_loss_pct", "rtt_p50_ms", "rtt_p95_ms", "rtt_max_ms",
            "fwd_jitter_ms", "disconnects", "reconnect_s_max", "battery_pct_per_h", "errors"]
@@ -199,7 +276,7 @@ def main(argv: list[str] | None = None) -> int:
         print("No sessions found.", file=sys.stderr)
         return 1
     summaries = [summarise(s) for s in sessions]
-    md = to_markdown(summaries, args.distance)
+    md = to_markdown(summaries, args.distance) + stops_markdown(sessions)
     print(md)
     if args.markdown:
         Path(args.markdown).write_text(md)
