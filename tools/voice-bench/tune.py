@@ -11,19 +11,16 @@ import net
 W = 8.0   # 2.4 GHz link budget, as in ride.py
 SCEN = {'2 m, open': dict(d=2, body=0), '10 m, pocket': dict(d=10, body=15), '30 m, pocket': dict(d=30, body=15), '50 m, pocket': dict(d=50, body=15), '50 m, handlebar': dict(d=50, body=0), '10 m, pocket, headsets busy': dict(d=10, body=15, busy=.3)}
 PAIRS = {'wifi': ('ai',), 'ble': ('aa', 'ai', 'ii')}   # the Wi-Fi model has no difference between phones: we measured none
-# 10 ms Wi-Fi packets scored 0.28 against 0.34 for 20 ms, for twice the packets: left out
-SPACE = {'wifi': dict(F=(20, 40), lo=(0, 10, 20, 40, 60), hi=(60, 80, 100, 140, 180), pct=(90, 95, 97, 99, 99.7), red=((), (1,), (2,), (3,), (4,), (1, 2), (2, 4), (1, 3), (2, 5), (3, 6), (1, 2, 3))),
-         'ble': dict(F=(20, 40, 60), lo=(0, 20, 40, 60), hi=(80, 110, 140, 180, 240), pct=(90, 95, 97, 99), cap=(100, 150, 200, 300), phy=('2M', '1M'))}
+SPACE = {'wifi': dict(F=(20, 40), lo=(0, 10, 20, 40, 60), hi=(60, 80, 100, 140, 180), pct=(90, 95, 97, 99), copies=(0, 1, 2, 3, 4), wait=(0, 110, 140, 180)),
+         'ble': dict(F=(20, 40, 60), lo=(0, 20, 40, 60), hi=(80, 110, 140, 180, 240), pct=(90, 95, 97, 99), cap=(100, 150, 200, 300), wait=(0, 110, 140, 180), phy=('2M', '1M'))}
 def cost(r): return r['loss'] + max(0, r['p95'] - 250) / 10 + 2 * r['gaps'] + (1000 if r['p95'] > 400 else 0)
 def one(j):
-    """One call replayed with every candidate. The radio and the buffer's statistics are worked out once and reused."""
-    link, pair, sc, seed, sets = j; A = {}; T = {}; out = []
-    pcts = sorted({float(S['pct']) for S in sets})
+    """One call replayed with every candidate. The radio is worked out once and reused."""
+    link, pair, sc, seed, sets = j; A = {}; out = []
     for S in sets:
-        k = (S['F'], S['cap'], S['phy'], len(S['red'])); q = (k, S['red']); F = float(S['F']); n = pcts.index(float(S['pct']))
+        k = (S['F'], S['cap'], S['phy'], S['copies'])
         if k not in A: A[k] = net.arrivals(link, pair, seed=seed, budget=W if link == 'wifi' else 0, F=k[0], cap=k[1], phy=k[2], extra=k[3], **SCEN[sc])
-        if q not in T: T[q] = [(a, e, *net.tracks(a, e, F, np.array(pcts))) for a, e in ((a, net.recovered(e, S['red'])) for a, e in A[k][0])]
-        out.append([[r[x] for x in ('loss', 'p50', 'p95', 'gaps')] for r in (net.numbers(*net.play(a, e, F, l, w[n], float(S['lo']), float(S['start']), float(S['hi'])), S['F'], 'hfp', 300, A[k][1]) for a, e, l, w in T[q])])
+        out.append([[r[x] for x in ('loss', 'p50', 'p95', 'gaps')] for r in net.judge(A[k], S, link)])
     return out
 def run(p, link, sets, seeds):
     """-> array [setting, pair, situation, seed, side, (loss, p50, p95, gaps)]"""

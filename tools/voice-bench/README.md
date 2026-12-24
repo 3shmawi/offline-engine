@@ -6,7 +6,7 @@ Supports `docs/research/2026-12-23-voice-quality.ar.md`. Everything here is a **
 
 Simulated calls between phones, judged on **both** ends: words understood, delay, lost audio. It covers Android–Android, Android–iPhone and iPhone–iPhone, and groups of 3, 5 and 8. Nobody has to ride. Latest result: [results-ride.md](results-ride.md).
 
-**Run it on GitHub:** Actions → "Ride simulator" → Run workflow, then pick the speed, the distance, where the phones are and the mic cover. The result is on the run page; `samples.html` in the `ride-simulator` artifact plays the calls before and after tuning. It also runs when this folder changes. (The Run button only shows once the workflow is on `main`.)
+**Run it on GitHub:** Actions → "Ride simulator" → Run workflow, then pick the speed, the distance, where the phones are and the mic cover. The result is on the run page; `samples.html` in the `ride-simulator` artifact plays the calls before and after tuning. It also runs when this folder or the voice code (`voice/`) changes. (The Run button only shows once the workflow is on `main`.)
 
 **Run it on a computer** (Linux, Python 3.12+, ffmpeg, C compiler):
 
@@ -21,7 +21,8 @@ The other steps are in `.github/workflows/ride-simulator.yml`, in order.
 
 | File | What it does |
 |---|---|
-| `net.py` | Bluetooth and Wi-Fi link, host forwarding, jitter buffer. `START` = the plan, `BEST` = the tuned settings |
+| `net.py` | model of the Bluetooth and Wi-Fi radio and of host forwarding. `START` = the plan before tuning |
+| `engine.py`, `ovsim.c` | run the **engine's own voice code** from `voice/` on the arrivals from `net.py`: packets, backup copies, delay buffer, concealment. The tuned settings are the defaults in `voice/src/packet.c` |
 | `calibrate.py` | compares `net.py` with the runs in `evidence/stage-1`; the workflow stops if p95 is off by more than 15 % or p50 by more than 25 % |
 | `ride.py`, `report.py` | the situations, the audio chain, the report and the listening page |
 | `tune.py` | searches the link settings for every pair of phones, then checks the winner on calls it never saw |
@@ -29,18 +30,22 @@ The other steps are in `.github/workflows/ride-simulator.yml`, in order.
 | `tune_mic.py` | compares ways of cleaning wind out of the microphone |
 | `setup.sh` | downloads data and models (checksums pinned) and builds Opus |
 
-**What tuning changed** (2026-12-24, measured in the simulator on calls the search had not seen, worse side of an Android–iPhone call):
+**What tuning changed** (2026-12-24, measured in the simulator with the engine's own voice code, on calls no search had seen, worse side of an Android–iPhone call):
 
 | Link | Setting | Before | After |
 |---|---|---|---|
-| Wi-Fi | copies of older audio in each packet | none | the 3 packets before it |
-| Wi-Fi | jitter buffer | 20–100 ms | 60–100 ms |
-| Wi-Fi, 50 m, pocket | lost audio / p95 delay | 11.9 % / 209 ms | 1.2 % / 246 ms |
+| both | a late frame | skipped | waited for, up to 140 ms in the buffer (ADR 0005) |
+| Wi-Fi | copies of older audio in each packet | none | the 3 frames before it |
+| Wi-Fi | delay buffer | 20–100 ms | 40–100 ms |
+| Wi-Fi, 50 m, pocket | lost audio / typical / p95 delay | 12.3 % / 212 / 217 ms | 0.8 % / 238 / 258 ms |
 | Bluetooth | PHY | 2M | 1M (needs Android on one side: an iPhone app cannot choose) |
 | Bluetooth | packet | 40 ms | 20 ms, for two phones only: a host with more members runs out of writes |
-| Bluetooth | jitter buffer | 40–110 ms | 60–80 ms (60–110 ms between two iPhones) |
-| Bluetooth, 30 m, pocket | lost audio / p95 delay | 7.9 % / 334 ms | 2.6 % / 286 ms |
-| Bluetooth, 50 m, pocket | lost audio / p95 delay | 29.3 % / 334 ms | 11.2 % / 286 ms |
+| Bluetooth | delay buffer | 40–110 ms | 60–110 ms |
+| Bluetooth, 30 m, pocket | lost audio / typical / p95 delay | 8.0 % / 297 / 318 ms | 0.5 % / 282 / 324 ms |
+| Bluetooth, 50 m, pocket | lost audio / typical / p95 delay | 28.7 % / 317 / 326 ms | 6.3 % / 312 / 333 ms, still 4 silences a minute |
+| Bluetooth, headsets busy | lost audio / typical / p95 delay | 6.3 % / 304 / 309 ms | 1.3 % / 316 / 333 ms |
+
+Waiting stretches the sound a little, about 370 times a minute on a bad Bluetooth link. Whether that is audible was checked on 24 sentences × 3 bad Bluetooth situations: 80.3 % of the words were understood when skipping and 83.4 % when waiting (Whisper, paired Wilcoxon p = 0.002); sound quality 2.95 → 3.12 (PLCMOS, 1–5). No person has listened yet.
 
 **Free wind cleaners** (2026-12-24, `tune_mic.py`, 24 sentences, bare mic at 20 km/h; words by Whisper in [results-mic.csv](results-mic.csv), noise by DNSMOS on 12 of the sentences, 1–5, higher is cleaner):
 

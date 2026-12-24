@@ -29,6 +29,8 @@ on:
         default: bare
   push:
     paths:
+      - voice/include/**
+      - voice/src/**
       - tools/voice-bench/**
       - '!tools/voice-bench/**.md'
       - '!tools/voice-bench/results-*'
