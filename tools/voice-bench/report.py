@@ -7,6 +7,7 @@ def load(out):
     S = [json.loads(l) for f in find(out, 'score.*') for l in open(f)]
     return L, S
 
+def LTR(s): return f'\u2066{s}\u2069'      # keeps "210 ms" together inside Arabic text
 def calls_ar(out, S):
     """Both ends of every call, in Arabic, for the owner: what each side hears, before and after tuning."""
     import ride
@@ -31,7 +32,7 @@ def calls_ar(out, S):
                 q, x, bad = side('after', l, p, c, n); tot += 1; done += not bad; who = name[p[n]] + ('' if p[0] != p[1] else f' {n + 1}')
                 if l == 'wifi' and p == 'ai': who = 'الأول' if n == 0 else 'التاني'
                 row = f"| {ride.CALLS[c][0]} | {who} | {q:.0f}% | {x['p95']:.0f} ms | {x['loss']:.1f}% | {'ناجح' if not bad else 'فاشل: ' + ' و'.join(bad)} |"
-                if both: q0, x0, b0 = side('before', l, p, c, n); row += f" {q0:.0f}%، {x0['p95']:.0f} ms، {x0['loss']:.1f}%، {'ناجح' if not b0 else 'فاشل'} |"
+                if both: q0, x0, b0 = side('before', l, p, c, n); row += f" الكلام {LTR(f'{q0:.0f}%')}، التأخير {LTR(f'''{x0['p95']:.0f} ms''')}، الضايع {LTR(f'''{x0['loss']:.1f}%''')}: {'ناجح' if not b0 else 'فاشل'} |"
                 o.append(row)
         o.append('')
     o[8:8] = [f'**النتيجة: {done} من {tot} ناجحين.**', '']
@@ -44,7 +45,7 @@ def calls_ar(out, S):
         o += ['## أكتر من موبايلين', '', 'كل الموبايلات في الجيب، والـ host في النص. الأرقام: الصوت الضايع، والتأخير.', '', 'خد بالك: سرعة الإرسال لما الـ host يبقى iPhone عمرها ما اتقاست، فأرقامه هنا أحسن حالة ممكنة.', '', '| الوصلة | المجموعة | بيتكلموا سوا | البعد عن الـ host | 3 موبايلات | 5 موبايلات | 8 موبايلات |', '|---|---|---|---|---|---|---|']
         D = {(g['link'], g['mix'], g['talkers'], g['metres'], g['phones']): g for g in G}
         for k in dict.fromkeys(k[:4] for k in D):
-            f = lambda g: f"{'ناجح' if g['ok'] else 'فاشل'}: {g['loss']:.0f}%، {g['p95']:.0f} ms"
+            f = lambda g: f"{'ناجح' if g['ok'] else 'فاشل'}: {LTR(f'''{g['loss']:.0f}%''')}، {LTR(f'''{g['p95']:.0f} ms''')}"
             o.append(f"| {'Wi-Fi' if k[0] == 'wifi' else 'Bluetooth'} | {M[k[1]]} | {k[2]} | {k[3]} م | " + ' | '.join(f(D[(*k, n)]) for n in (3, 5, 8)) + ' |')
         o.append('')
     return o + ['</div>', '']
