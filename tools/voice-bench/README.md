@@ -4,9 +4,9 @@ Supports `docs/research/2026-12-23-voice-quality.ar.md`. Everything here is a **
 
 ## Ride simulator
 
-`ride.py` answers the field tests in the report that do not need a phone, and works out what the remaining ones have to show. Latest result: [results-ride.md](results-ride.md).
+Simulated calls between phones, judged on **both** ends: words understood, delay, lost audio. It covers Android–Android, Android–iPhone and iPhone–iPhone, and groups of 3, 5 and 8. Nobody has to ride. Latest result: [results-ride.md](results-ride.md).
 
-**Run it on GitHub:** Actions → "Ride simulator" → Run workflow. It also runs when this folder changes. The report is on the run page; `samples.html` in the artifact lets you hear the situations. (The Run button only shows once the workflow is on `main`.)
+**Run it on GitHub:** Actions → "Ride simulator" → Run workflow, then pick the speed, the distance, where the phones are and the mic cover. The result is on the run page; `samples.html` in the `ride-simulator` artifact plays the calls before and after tuning. It also runs when this folder changes. (The Run button only shows once the workflow is on `main`.)
 
 **Run it on a computer** (Linux, Python 3.12+, ffmpeg, C compiler):
 
@@ -17,12 +17,44 @@ export BENCH_HOME=$HOME/ride-bench && tools/voice-bench/setup.sh
 cd tools/voice-bench && $BENCH_HOME/venv/bin/python ride.py links /tmp/ride && $BENCH_HOME/venv/bin/python ride.py report /tmp/ride
 ```
 
+The other steps are in `.github/workflows/ride-simulator.yml`, in order.
+
 | File | What it does |
 |---|---|
-| `net.py` | Bluetooth and Wi-Fi link, host forwarding, jitter buffer |
+| `net.py` | Bluetooth and Wi-Fi link, host forwarding, jitter buffer. `START` = the plan, `BEST` = the tuned settings |
 | `calibrate.py` | compares `net.py` with the runs in `evidence/stage-1`; the workflow stops if p95 is off by more than 15 % or p50 by more than 25 % |
 | `ride.py`, `report.py` | the situations, the audio chain, the report and the listening page |
+| `tune.py` | searches the link settings for every pair of phones, then checks the winner on calls it never saw |
+| `group.py` | 3, 5 and 8 phones through one host |
+| `tune_mic.py` | compares ways of cleaning wind out of the microphone |
 | `setup.sh` | downloads data and models (checksums pinned) and builds Opus |
+
+**What tuning changed** (2026-12-24, measured in the simulator on calls the search had not seen, worse side of an Android–iPhone call):
+
+| Link | Setting | Before | After |
+|---|---|---|---|
+| Wi-Fi | copies of older audio in each packet | none | the 3 packets before it |
+| Wi-Fi | jitter buffer | 20–100 ms | 60–100 ms |
+| Wi-Fi, 50 m, pocket | lost audio / p95 delay | 11.9 % / 209 ms | 1.2 % / 246 ms |
+| Bluetooth | PHY | 2M | 1M (needs Android on one side: an iPhone app cannot choose) |
+| Bluetooth | packet | 40 ms | 20 ms, for two phones only: a host with more members runs out of writes |
+| Bluetooth | jitter buffer | 40–110 ms | 60–80 ms (60–110 ms between two iPhones) |
+| Bluetooth, 30 m, pocket | lost audio / p95 delay | 7.9 % / 334 ms | 2.6 % / 286 ms |
+| Bluetooth, 50 m, pocket | lost audio / p95 delay | 29.3 % / 334 ms | 11.2 % / 286 ms |
+
+**Free wind cleaners** (2026-12-24, `tune_mic.py`, 24 sentences, bare mic at 20 km/h; words by Whisper in [results-mic.csv](results-mic.csv), noise by DNSMOS on 12 of the sentences, 1–5, higher is cleaner):
+
+| Cleaner | Words | Background | Overall sound | Added delay |
+|---|---|---|---|---|
+| none | 72 % | 1.65 | 1.59 | 0 |
+| GTCRN, half strength | 71 % | 1.91 | 1.76 | about 32 ms |
+| DPDFNet-2, at most 12 dB | 74 % | 2.35 | 2.05 | about 40 ms |
+| **DPDFNet-2, full** | 74 % | **3.98** | **2.85** | about 40 ms |
+| clean speech, no wind | 88 % | 3.94 | 3.25 | |
+
+No difference in words is significant (p ≥ 0.18), so DPDFNet makes the sound cleaner, not easier to understand; a mic cover does both. No person has listened yet, and its load on a phone was not measured.
+
+The search counts 1 % of lost audio as much as 10 ms over the 250 ms target. That weight is our choice, not a measurement. The gain from copies assumes that fading changes within about 15 ms, which fits moving riders at 2.4 GHz but was not measured.
 
 **How far to trust the link model.** It was tuned on one desk run (118 B × 25/s) and checked on two others. p95 round trips are within 12 %. p50 is within 14 %, except one iPhone-side figure that is 21 % low (67 against 84 ms). It does not reproduce the single worst round trip (460 ms). Distance, bodies and headset sharing were never measured on our phones, so those parts rest on the inputs below.
 
@@ -40,7 +72,7 @@ cd tools/voice-bench && $BENCH_HOME/venv/bin/python ride.py links /tmp/ride && $
 | Bluetooth headset delay | 65 ms in, 83 ms out | [ITU-T, 2016](https://www.itu.int/en/ITU-T/C-I/Documents/HFT/Nov-16/3rd%20ITU-T%20Test%20Event%20Performance%20of%20Mobile%20Phones%20as%20Gateways%2015-16%20November%202016.pdf) |
 | **Host write limit** | 68/s for the whole phone, or none | measured once; whether it is per phone or per link is unknown |
 
-**It cannot tell you:** how Murmur behaves, how much radio time your headsets really take, whether the hotspot survives a locked screen, the real delay of your headsets, or what people (not Whisper) understand. The Wi-Fi column for headset sharing only assumes short waits, so treat it as weak.
+**It cannot tell you:** how Android–Android or iPhone–iPhone really differ (only an Android–iPhone pair was ever measured), how fast an iPhone host can send, how many phones a hotspot accepts, how Murmur behaves, how much radio time your headsets really take, whether the hotspot survives a locked screen, the real delay of your headsets, or what people (not Whisper) understand. The Wi-Fi column for headset sharing only assumes short waits, so treat it as weak.
 
 ## Voice bench
 

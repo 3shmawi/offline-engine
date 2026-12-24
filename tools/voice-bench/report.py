@@ -3,7 +3,7 @@ import base64, collections, csv, glob, json, subprocess, numpy as np
 
 def find(out, name): return sorted(glob.glob(f'{out}/**/{name}', recursive=True))      # the workflow leaves each part in its own folder
 def load(out):
-    L = [r for f in find(out, 'links.csv') for r in csv.DictReader(open(f))]
+    L = [r for f in find(out, 'links.csv')[:1] for r in csv.DictReader(open(f))]
     S = [json.loads(l) for f in find(out, 'score.*') for l in open(f)]
     return L, S
 

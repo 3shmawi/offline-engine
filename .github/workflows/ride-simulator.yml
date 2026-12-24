@@ -50,8 +50,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [calls, wind]
-    name: ${{ matrix.part }}
+        include:      # each machine makes the same audio, then counts the words in its own share
+          - { part: calls, share: 0, of: 3 }
+          - { part: calls, share: 1, of: 3 }
+          - { part: calls, share: 2, of: 3 }
+          - { part: wind, share: 0, of: 2 }
+          - { part: wind, share: 1, of: 2 }
+    name: ${{ matrix.part }} ${{ matrix.share }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -95,12 +100,14 @@ jobs:
       - name: Count the words each side understands
         env:
           OMP_NUM_THREADS: 1
+          SHARE: ${{ matrix.share }}
+          OF: ${{ matrix.of }}
         run: |
-          pids=(); for i in 0 1 2 3; do $BENCH_HOME/venv/bin/python ride.py score "$OUT" $i 4 & pids+=($!); done
+          pids=(); for i in 0 1 2 3; do $BENCH_HOME/venv/bin/python ride.py score "$OUT" $((SHARE * 4 + i)) $((OF * 4)) & pids+=($!); done
           for p in "${pids[@]}"; do wait "$p"; done
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: part-${{ matrix.part }}
+          name: part-${{ matrix.part }}-${{ matrix.share }}
           include-hidden-files: true
           path: |
             .ride/*
@@ -129,7 +136,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install -q $(grep -E '^(numpy|scipy|numba)==' tools/voice-bench/requirements.txt)
           "$RUNNER_TEMP/venv/bin/python" tools/voice-bench/ride.py report "$OUT" | tee -a "$GITHUB_STEP_SUMMARY"
-          mv "$OUT/part-calls/samples.html" "$OUT/"
+          mv "$OUT/part-calls-0/samples.html" "$OUT/"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: ride-simulator

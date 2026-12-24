@@ -215,7 +215,7 @@ BEST = {'wifi': dict(F=20, lo=60, start=60, hi=100, pct=97, red=(1, 2, 3), cap=N
         'ble': dict(F=20, lo=60, start=80, hi=80, pct=97, red=(), cap=150, phy='1M')}
 def best(link, phones='ai'):
     """An app cannot ask for the 1M PHY between two iPhones, so they keep 2M."""
-    return dict(BEST[link], phy='2M') if phones == 'ii' else BEST[link]
+    return dict(BEST[link], phy='2M', hi=110) if phones == 'ii' and link == 'ble' else BEST[link]      # own search: 20.8 -> 18.1
 TX = {'a': ANDROID_TX, 'i': 0.0}
 def arrivals(link, phones='ai', sec=300, seed=0, d=2, body=0, busy=0.0, budget=0.0, F=20, cap=None, phy='2M', extra=0, ci=None):
     """Two phones ('a' Android, 'i' iPhone), both talking all the time. Per listener, first phone first: (made, arrived)."""
