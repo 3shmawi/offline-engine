@@ -215,6 +215,35 @@ def reliable_data(rel_seq: int, app_channel: int, data: bytes) -> bytes:
     return struct.pack(">HB", rel_seq, app_channel) + data
 
 
+VOICE_MAX_BYTES, VOICE_MAX_FRAMES = 480, 8
+
+
+def voice(stream: int, seq: int, frames: list[bytes]) -> bytes:
+    """Channel-3 payload (section 9). frames: newest first; b"" = not talking. Leaves out the oldest rather than exceed the size limit."""
+    out = struct.pack(">BH", stream & 15, seq & 0xFFFF)
+    for f in frames[:VOICE_MAX_FRAMES]:
+        if len(out) + 1 + len(f) > VOICE_MAX_BYTES:
+            break
+        out += bytes([len(f)]) + f
+    return out
+
+
+def decode_voice(b: bytes) -> dict | None:
+    """None = a later format, to be ignored."""
+    if b and b[0] >> 4:
+        return None
+    if not 4 <= len(b) <= VOICE_MAX_BYTES:
+        raise Malformed("size")
+    seq, frames, i = struct.unpack_from(">H", b, 1)[0], [], 3
+    while i < len(b):
+        n = b[i]
+        if i + 1 + n > len(b) or len(frames) == VOICE_MAX_FRAMES:
+            raise Malformed("frames")
+        frames.append({"seq": (seq - len(frames)) & 0xFFFF, "opus": b[i + 1:i + 1 + n].hex()})
+        i += 1 + n
+    return {"stream": b[0], "frames": frames}
+
+
 def invite_uri(room_id: bytes, room_key: bytes, name: str, transport: str) -> str:
     import base64
     from urllib.parse import quote

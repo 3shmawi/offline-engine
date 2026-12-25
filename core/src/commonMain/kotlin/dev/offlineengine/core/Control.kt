@@ -80,7 +80,7 @@ public sealed class Control {
             return w.bytes()
         }
 
-        /** Decodes a control payload. Returns null for an unknown type (ignored per §9). */
+        /** Decodes a control payload. Returns null for an unknown type (ignored per §10). */
         public fun decode(b: ByteArray): Control? {
             val r = Reader(b)
             return when (r.u8()) {

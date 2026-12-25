@@ -1,11 +1,13 @@
 """Packet-level model of the two candidate links, tuned on the 2026-12-23 desk runs. Times in ms.
+Only the radio is a model: packets, copies and the delay buffer are the engine's own code (voice/, through engine.py).
 
 BLE: L2CAP is reliable. A failed exchange ends the connection event, so loss becomes +1 interval of delay.
 Wi-Fi: UDP over a phone hotspot. A few MAC retries, then the packet is gone.
 """
-import numpy as np
+import functools, numpy as np
 from scipy.signal import lfilter
 from numba import njit
+import engine
 
 # Tuned on ONE run (118 B x 25/s, BLE) by calibrate.py; the other runs only check it.
 CI = 30.0            # connection interval
@@ -132,47 +134,11 @@ def wifi(a, dur, rng, d=None, body=0.0, budget=0.0, busy=0.0, copies=1, talkers=
     return np.where(lost, np.inf, a + x)
 
 
-@njit(cache=True)
-def tracks(a, t, frame, pcts):
-    """What the buffer knows after each packet: the fastest recent delay, and how much later than that p % of packets are, for each p."""
-    n = len(a); tr = t - a; w = max(1, int(2000 / frame)); q = len(pcts); lows = np.empty(n); want = np.full((q, n), np.nan)
-    first = tr[np.isfinite(tr)][:w]; mn = first.min() if len(first) else 0.0
-    for i in range(n):
-        lows[i] = mn
-        if i: want[:, i] = want[:, i - 1]
-        if i % 4 == 3:
-            h = tr[max(0, i + 1 - w):i + 1]; h = np.sort(h[np.isfinite(h)]); m = len(h)
-            if m > 5:
-                mn = min(mn + .008 * frame, h[0])
-                for p in range(q): x = pcts[p] / 100 * (m - 1); k = int(x); want[p, i] = h[k] + (x - k) * (h[min(k + 1, m - 1)] - h[k]) - mn
-    return lows, want
-
-
-@njit(cache=True)
-def play(a, t, frame, lows, want, lo, start, hi):
-    """Adaptive buffer between lo and hi. Returns (lost per packet, buffer+network delay per packet)."""
-    n = len(a); lost = np.ones(n, np.bool_); delay = np.empty(n); D = start; tgt = start
-    for i in range(n):
-        delay[i] = lows[i] + D
-        if np.isfinite(t[i]): lost[i] = t[i] > a[i] + delay[i]
-        if want[i] == want[i]: tgt = min(max(want[i], lo), hi)
-        D += min(max(tgt - D, -.05 * frame), .5 * frame)
-    return lost, delay
-def jitter(a, t, frame, lo, start, hi, pct=97): f = float(frame); l, w = tracks(a, t, f, np.array([float(pct)])); return play(a, t, f, l, w[0], float(lo), float(start), float(hi))
-
-
-def recovered(t, offsets):
-    """Each packet also carries a copy of the packet sent k packets earlier, for k in offsets: a lost packet arrives with a later one."""
-    e = t.copy()
-    for k in offsets: e[:-k] = np.minimum(e[:-k], t[k:])
-    return e
-
-
 # ---- Mouth to ear around the network (ms), from the report's delay table
 EARS = {'hfp': (65, 83), 'wired': (20, 20)}
-def path(link, sec=300, seed=0, d=(1, 1), body=(0, 0), riders=3, talkers=1, busy=0.0, phy='2M', budget=0.0, cap=100, host_writes=None, ears='hfp', host_talks=False, buf=None, F=None, red=(), phones='iai'):
+def path(link, sec=300, seed=0, d=(1, 1), body=(0, 0), riders=3, talkers=1, busy=0.0, phy='2M', budget=0.0, cap=100, host_writes=None, ears='hfp', host_talks=False, buf=None, F=None, copies=0, wait=0, phones='iai'):
     """Talker -> host -> listener (phones: which kind each one is). d, body, busy apply to each hop. Returns the numbers a rider would notice."""
-    rng = np.random.default_rng(seed); dur = sec * 1000.; F = float(F or (40 if link == 'ble' else 20)); a = np.arange(0, dur, F) + rng.random() * F; n = len(a); drops = 0; x = len(red)
+    rng = np.random.default_rng(seed); dur = sec * 1000.; F = float(F or (40 if link == 'ble' else 20)); a = np.arange(0, dur, F) + rng.random() * F; n = len(a); drops = 0
     if link == 'ble':
         air = {'1M': 1.34, '2M': .75}[phy] * talkers                # ms per link and event at the host
         other = 1 - (1 - min(.9, 2 * air / CI)) ** max(0, riders - 2)
@@ -193,29 +159,29 @@ def path(link, sec=300, seed=0, d=(1, 1), body=(0, 0), riders=3, talkers=1, busy
         m = np.isfinite(s2); u = np.sort(s2[m]); r, _, k = ble(u, [], Radio(dur, rng, d[1], body[1], phy, mix(busy)), dur, cap=cap, tx=(TX[phones[1]], 0.)); drops += k
         v = np.full(len(s), np.inf); v[m] = r; e = np.full(n, np.inf); e[ok] = v; J = buf or (40, 80, 110)
     else:
-        t = a.copy() if host_talks else wifi(a, dur, rng, d[0], body[0], budget, busy, extra=x); ok = np.isfinite(t); s = t[ok] + 2
-        e = np.full(n, np.inf); e[ok] = wifi(s, dur, rng, d[1], body[1], budget, busy, max(1, riders - 1), talkers, extra=x); J = buf or (20, 40, 100)
-    return heard(a, recovered(e, red), F, J, ears, sec, drops)
+        t = a.copy() if host_talks else wifi(a, dur, rng, d[0], body[0], budget, busy, extra=copies); ok = np.isfinite(t); s = t[ok] + 2
+        e = np.full(n, np.inf); e[ok] = wifi(s, dur, rng, d[1], body[1], budget, busy, max(1, riders - 1), talkers, extra=copies); J = buf or (20, 40, 100)
+    return heard(a, e, engine.Settings(bitrate=BITRATE[link], pack=int(F) // 20, copies=copies, wait=wait, **dict(zip(('lo', 'start', 'hi', 'percentile'), map(float, J)))), ears, sec, drops)
 
 
-def heard(a, e, F, J, ears, sec, drops):
-    """What one listener gets: a = when each packet was made, e = when it arrived."""
-    return numbers(*jitter(a, e, F, *J), F, ears, sec, drops)
-def numbers(lost, dl, F, ears, sec, drops):
-    i, o = EARS[ears]; m2e = i + F + 6.5 + dl + 10 + o
-    run = np.diff(np.flatnonzero(np.diff(np.r_[0, lost, 0]))) [::2] * F
-    return dict(loss=100 * lost.mean(), p50=np.median(m2e), p95=np.percentile(m2e, 95), gaps=(run > 200).sum() / (sec / 60), drops=drops, trace=lost.astype(int), frame=int(F))
+def heard(a, e, S, ears, sec, drops):
+    """What one listener gets: a = when each packet was made, e = when it arrived. Played by the engine's own code."""
+    lost, dl, (grown, shrunk) = engine.replay(S, a, e); i, o = EARS[ears]; m2e = i + 20 + 6.5 + dl[~lost] + 10 + o if not lost.all() else np.full(1, 999.)
+    run = np.diff(np.flatnonzero(np.diff(np.r_[0, lost, 0])))[::2] * 20
+    return dict(loss=100 * lost.mean(), p50=np.median(m2e), p95=np.percentile(m2e, 95), gaps=(run > 200).sum() / (sec / 60), drops=drops, stretch=(grown + shrunk) / (sec / 60), made=a, arrived=e, settings=S)
 
 
-# Settings the engine controls. START is the plan in the report; tune.py looks for better ones.
-START = {'wifi': dict(F=20, lo=20, start=40, hi=100, pct=97, red=(), cap=None, phy='2M'),
-         'ble': dict(F=40, lo=40, start=80, hi=110, pct=97, red=(), cap=150, phy='2M')}
-# Found by tune.py on 2026-12-24, checked on calls it had not seen (score: lower is better): Wi-Fi 4.0 -> 0.4, Bluetooth 21.7 -> 8.1
-BEST = {'wifi': dict(F=20, lo=60, start=60, hi=100, pct=97, red=(1, 2, 3), cap=None, phy='2M'),
-        'ble': dict(F=20, lo=60, start=80, hi=80, pct=97, red=(), cap=150, phy='1M')}
+# Settings the engine controls: F = ms of sound per packet, lo/start/hi/pct = delay buffer, copies = older frames in each packet, cap = stale audio (ms), phy.
+# START is the plan in the report. The tuned ones are the defaults in voice/src/packet.c; tune.py looks for better ones.
+BITRATE = {'wifi': 24000, 'ble': 16000}
+START = {'wifi': dict(F=20, lo=20, start=40, hi=100, pct=97, copies=0, wait=0, cap=None, phy='2M'),
+         'ble': dict(F=40, lo=40, start=80, hi=110, pct=97, copies=0, wait=0, cap=150, phy='2M')}
+@functools.cache
 def best(link, phones='ai'):
-    """An app cannot ask for the 1M PHY between two iPhones, so they keep 2M."""
-    return dict(BEST[link], phy='2M', hi=110) if phones == 'ii' and link == 'ble' else BEST[link]      # own search: 20.8 -> 18.1
+    """An app cannot ask for the 1M PHY between two iPhones, so they keep 2M. The Wi-Fi model has no send queue, so no cap."""
+    far = link == 'ble' and phones != 'ii'; s = engine.defaults(link if link == 'wifi' or far else 'ble 2M')
+    return dict(F=20 * s.pack, lo=s.lo, start=s.start, hi=s.hi, pct=s.percentile, copies=s.copies, wait=s.wait, cap=s.stale_ms if link == 'ble' else None, phy='1M' if far else '2M')
+def settings(link, S): return engine.Settings(bitrate=BITRATE[link], pack=S['F'] // 20, copies=S['copies'], lo=S['lo'], start=S['start'], hi=S['hi'], percentile=S['pct'], wait=S['wait'])
 TX = {'a': ANDROID_TX, 'i': 0.0}
 def arrivals(link, phones='ai', sec=300, seed=0, d=2, body=0, busy=0.0, budget=0.0, F=20, cap=None, phy='2M', extra=0, ci=None):
     """Two phones ('a' Android, 'i' iPhone), both talking all the time. Per listener, first phone first: (made, arrived)."""
@@ -223,7 +189,6 @@ def arrivals(link, phones='ai', sec=300, seed=0, d=2, body=0, busy=0.0, budget=0
     if link == 'ble': to_y, to_x, k = ble(x, y, Radio(dur, rng, d, body, phy, busy, ci=ci), dur, cap=cap, tx=(TX[phones[0]], TX[phones[1]]))
     else: to_x, to_y = (wifi(s, dur, rng, d, body, budget, busy, extra=extra, talkers=2, fade=np.random.default_rng(seed + 7777)) for s in (y, x))   # one channel: both ways fade together
     return ((y, to_x), (x, to_y)), k
-def judge(A, S, ears='hfp', sec=300):
-    J = tuple(S[k] for k in ('lo', 'start', 'hi', 'pct')); return tuple(heard(a, recovered(e, S['red']), S['F'], J, ears, sec, A[1]) for a, e in A[0])
+def judge(A, S, link, ears='hfp', sec=300): return tuple(heard(a, e, settings(link, S), ears, sec, A[1]) for a, e in A[0])
 def call(link, S=None, ears='hfp', sec=300, **k):
-    S = S or START[link]; return judge(arrivals(link, sec=sec, F=S['F'], cap=S['cap'], phy=S['phy'], extra=len(S['red']), **k), S, ears, sec)
+    S = S or START[link]; return judge(arrivals(link, sec=sec, F=S['F'], cap=S['cap'], phy=S['phy'], extra=S['copies'], **k), S, link, ears, sec)

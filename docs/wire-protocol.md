@@ -1,9 +1,10 @@
 # Wire protocol v2 (engine)
 
-- **Status:** DRAFT 0.4, 2026-11-29. Under review in the Stage 2 PR.
+- **Status:** DRAFT 0.5, 2026-12-24.
 - **Changes in 0.2:** control channel ordering (§5), duplicate handling and flow control (§8), join retry timing and replay note (§6.1).
 - **Changes in 0.3:** rejoin field in JOIN_REQ (§6), host succession procedure made concrete (§6.2).
 - **Changes in 0.4** (found by the 8-member loss simulation): replay window 1024 with too-old frames not ACKed, capped backoff with a 10 s give-up, rejoin of any free former id, carry-over of unACKed frames, `nextRelSeq` in roster entries, ordering baselines and gap skip (§5, §6, §6.2, §8).
+- **Changes in 0.5:** voice payload (§9, ADR 0005). Nothing else changed on the air.
 - **Scope:** the engine's on-air format between devices in a room, independent of transport.
 - **Supersedes:** nothing. The Stage 1 probe format (`spikes/PROTOCOL.md`, version 1) is for measurement only.
 
@@ -88,7 +89,7 @@ They count each drop in diagnostics.
 | 0 | control | reliable | none (messages are order-independent: ROSTER carries `rosterVersion`, join messages carry a nonce) | control message (§6) |
 | 1 | data-reliable | reliable | ordered | `u8 appChannel ‖ bytes` |
 | 2 | data-unreliable | unreliable | none | `u8 appChannel ‖ bytes` |
-| 3 | voice | unreliable | none | voice frames (Stage 3; format reserved) |
+| 3 | voice | unreliable | none | voice payload (§9) |
 | 4 | shared-audio | unreliable | none | reserved for a possible shared-audio feature |
 | 5–255 | — | — | — | reserved |
 
@@ -191,15 +192,37 @@ Final choices follow the Stage 1 evidence (ADR to come).
   - Unreliable channels are never ACKed or retransmitted.
 - **Liveness:** PING every 1 s on every link. A link with no received frame for `linkTimeout` (default 3 s) is closed.
 
-## 9. Versioning
+## 9. Voice payload (channel 3)
+
+The plaintext of a channel-3 frame. Everything is mono Opus in 20 ms frames, one coded frame per entry.
+
+```
+u8 format‖stream   u16 seq   then, newest first, until the end:   u8 len   len bytes of Opus
+```
+
+- **format:** the high 4 bits, 0 in this version. A receiver ignores a payload with any other value.
+- **stream:** the low 4 bits. It changes every time the sender's voice engine starts, so a receiver can tell a restart (new numbering, new Opus state) from late packets.
+- **seq:** the number of the first entry, the newest frame. Each following entry is one frame older (seq − 1, modulo 2^16).
+  - It counts 20 ms steps of the sender's clock, **also while the sender is not talking**. A receiver can then place audio in time without a timestamp.
+  - It wraps every 22 minutes. The receiver picks the value closest to what its own clock expects.
+- **Entries:** 1 to 8. The first ones are new; the others repeat frames of earlier packets, so a lost packet can arrive with a later one. A receiver ignores frames that it already has.
+- **len 0** means "not talking". After the last word a sender sends this for one packet of new frames plus as many as it repeats, then nothing until it talks again.
+- **Size:** at most 480 bytes, so a sealed frame fits the 512-byte Bluetooth link MTU. A sender leaves out its oldest entries rather than exceed it.
+- **Malformed:** no entry, more than 8 entries, or an entry longer than what is left. The whole payload is dropped.
+
+How many frames a packet carries is the sender's choice and may change from packet to packet. The current settings per link are in `voice/src/packet.c`. The host forwards voice frames unchanged (§1), so one packet layout serves the whole room.
+
+Opus settings: constant bitrate, so the size of a sealed frame says nothing about the speech, and no in-band FEC, because libopus does not use it at 12–16 kbps.
+
+## 10. Versioning
 
 - `version` changes only for incompatible header changes.
 - New control types, channels and capability bits are added without a version change. Receivers ignore unknown control types and channels, counting them in diagnostics.
 - A host rejects JOIN_REQ from a different major version with JOIN_REJECT reason 2.
 
-## 10. Open questions (draft 0.1 → 0.2)
+## 11. Open questions
 
 1. ~~Rejoin encoding~~: settled in 0.3 (§6, §6.2).
 2. HOST_HANDOVER (type 9) is defined but not needed by the 0.3 procedure. JOIN_ACK already carries `hostId`. Keep it or remove it in 0.4.
 3. Default timeouts. These need Stage 1 RTT and loss data.
-4. Whether voice frames (channel 3) use a shorter header. Saving 8 bytes per frame matters on BLE: 32 B overhead on a ~45 B Opus frame is a lot. To decide in Stage 3, with measurements.
+4. Whether voice frames (channel 3) use a shorter header. Saving 8 bytes per frame matters on BLE: 32 B overhead on a ~45 B Opus frame is a lot. To decide in Stage 3, with measurements. The voice payload of 0.5 adds 3 bytes per packet and 1 per frame.
