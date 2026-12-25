@@ -11,6 +11,7 @@ import kotlin.random.Random
  * - Every datagram is independently lost with [lossPct] and delayed by
  *   [baseLatencyMs] + uniform(0, [jitterMs]). Jitter reorders packets.
  * - [kill] makes a node silent: its peers are NOT told and must detect it by timeout.
+ * - [separate] puts nodes out of range of each other: their links go silent the same way.
  * - Time advances in [stepMs] steps; every live room is ticked each step.
  */
 class SimNetwork(
@@ -35,6 +36,8 @@ class SimNetwork(
         val events = mutableListOf<String>()
         val states = mutableListOf<RoomState>()
         var hostChanges = 0
+        var area = 0
+        var visible = true // false: can't be found, like an iPhone with the screen locked
 
         val listener = object : RoomListener {
             override fun onState(state: RoomState) { states += state }
@@ -49,11 +52,12 @@ class SimNetwork(
             if (!alive) return
             val link = links[linkId] ?: return
             val peer = link.other(this)
+            if (peer.area != area) return
             if (rnd.nextDouble() * 100 < lossPct) return
             val at = now + baseLatencyMs + if (jitterMs > 0) rnd.nextLong(jitterMs + 1) else 0
             val copy = bytes.copyOf()
             schedule(at) {
-                if (peer.alive && links.containsKey(linkId)) peer.room.onBytes(linkId, copy, now)
+                if (peer.alive) peer.room.onBytes(linkId, copy, now) // the room ignores a link it closed
             }
         }
 
@@ -61,7 +65,7 @@ class SimNetwork(
             val link = links.remove(linkId) ?: return
             val peer = link.other(this)
             // The peer notices the disconnect a moment later (like a BLE disconnect event).
-            schedule(now + baseLatencyMs) { if (peer.alive) peer.room.onLinkDown(linkId, now) }
+            schedule(now + baseLatencyMs) { if (peer.alive && peer.area == area) peer.room.onLinkDown(linkId, now) }
         }
 
         override fun startHosting(roomTag: Long) { hostingTag = roomTag }
@@ -104,6 +108,9 @@ class SimNetwork(
         links.values.filter { it.a === n || it.b === n }.map { it.id }.forEach { links.remove(it) }
     }
 
+    /** Each group is out of range of the others. One group with everybody brings them back together. */
+    fun separate(vararg groups: List<Node>) = groups.forEachIndexed { i, g -> g.forEach { it.area = i } }
+
     fun run(ms: Long) = runUntil(now + ms) { false }
 
     /** Advances time until [done] or [deadline]; returns true if [done] became true. */
@@ -122,12 +129,13 @@ class SimNetwork(
         for (n in nodes) {
             val tag = n.searchingTag ?: continue
             if (!n.alive || now - n.searchSinceMs < connectDelayMs) continue
-            val host = nodes.firstOrNull { it !== n && it.alive && it.hostingTag == tag } ?: continue
+            val host = nodes.filter { it !== n && it.alive && it.visible && it.area == n.area && it.hostingTag == tag }
+                .let { if (it.size > 1) it.random(rnd) else it.firstOrNull() } ?: continue
             val id = "L${nextLinkId++}"
             links[id] = SimLink(id, n, host)
             n.searchingTag = null
-            host.room.onLinkUp(id, now)
-            n.room.onLinkUp(id, now)
+            host.room.onLinkUp(id, now, toHost = false)
+            n.room.onLinkUp(id, now, toHost = true)
         }
     }
 

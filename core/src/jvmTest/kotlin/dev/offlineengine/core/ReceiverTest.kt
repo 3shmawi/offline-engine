@@ -57,6 +57,31 @@ class ReceiverTest {
     }
 
     @Test
+    fun aFillerUsesUpItsNumberAndDeliversNothing() {
+        val r = Receiver(codec)
+        r.setBaseline(3, 5, 0)
+        assertEquals(emptyList(), r.receive("l", data(12, 6, "b"), 0).texts())
+        val filler = codec.seal(Frame(Frame.FLAG_ACK_REQUESTED, keys.roomTag, 3, 0, Channels.DATA_RELIABLE, 13, byteArrayOf(0, 5)))
+        assertEquals(listOf("b"), r.receive("l", filler, 10).texts())
+        assertEquals(7, r.nextNew(3))
+    }
+
+    @Test
+    fun aFrameSentAgainAfterAHostChangeIsNotDeliveredTwiceAndBlocksNothing() {
+        for (baselineFirst in listOf(true, false)) {
+            val r = Receiver(codec)
+            val a = data(10, 1, "a")
+            assertEquals(listOf("a"), r.start(a))
+            r.resetOrdering() // joined another host, which did not have "a" yet
+            if (baselineFirst) r.setBaseline(3, 1, 1_000)
+            assertEquals(Receiver.Result.Duplicate, r.receive("l", a, 1_000))
+            if (!baselineFirst) r.setBaseline(3, 1, 1_010)
+            r.pollOrdered(1_020)
+            assertEquals(listOf("b"), r.receive("l", data(11, 2, "b"), 1_030).texts())
+        }
+    }
+
+    @Test
     fun unreliableIsDeliveredAndNeverAcked() {
         val r = Receiver(codec)
         val f = codec.seal(Frame(0, keys.roomTag, 3, 0, Channels.DATA_UNRELIABLE, 5, byteArrayOf(7) + "pos".encodeToByteArray()))

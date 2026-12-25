@@ -166,8 +166,13 @@ public class InOrderBuffer(
     public var skipped: Int = 0
         private set
 
-    /** Next relSeq this buffer will deliver, or null with no baseline. */
-    public val nextExpected: Int? get() = if (expected >= 0) expected else null
+    /** The relSeq after the newest frame received (delivered or held), or null with no baseline. */
+    public val nextNew: Int?
+        get() = when {
+            expected < 0 -> null
+            held.isEmpty() -> expected
+            else -> (held.keys.maxBy { (it - expected) and 0xFFFF } + 1) and 0xFFFF
+        }
 
     /** Sets the baseline from the roster (§5). Held frames older than it are discarded. */
     public fun setBaseline(relSeq: Int, nowMs: Long): List<ByteArray> {
@@ -204,13 +209,23 @@ public class InOrderBuffer(
         if (status != Status.DELIVERED_OR_HELD) return status to emptyList()
         held[relSeq] = payload
         if (expected < 0) {
-            if (reference < 0) {
-                reference = relSeq
-                settleUntilMs = nowMs + settleMs
-            }
+            settle(relSeq, nowMs)
             return status to poll(nowMs)
         }
         return status to drainRun(nowMs)
+    }
+
+    /** Marks [relSeq] as used, if it is still open. [poll] delivers what waited for it. */
+    public fun fill(relSeq: Int, filler: ByteArray, nowMs: Long) {
+        if (classify(relSeq) != Status.DELIVERED_OR_HELD) return
+        held[relSeq] = filler
+        settle(relSeq, nowMs)
+    }
+
+    private fun settle(relSeq: Int, nowMs: Long) {
+        if (expected >= 0 || reference >= 0) return
+        reference = relSeq
+        settleUntilMs = nowMs + settleMs
     }
 
     /** Ends a settle time or skips a stale hole when due; returns what became deliverable. Call regularly. */
@@ -222,6 +237,7 @@ public class InOrderBuffer(
             expected = held.keys.minBy { k -> ((k - reference + 0x8000) and 0xFFFF) }
             return drainRun(nowMs)
         }
+        if (held.containsKey(expected)) return drainRun(nowMs)
         if (gapSinceMs >= 0 && nowMs - gapSinceMs >= gapSkipMs) {
             expected = held.keys.minBy { k -> ((k - expected) and 0xFFFF) }
             skipped++

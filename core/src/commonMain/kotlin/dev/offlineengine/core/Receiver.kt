@@ -46,7 +46,7 @@ public class Receiver(private val codec: FrameCodec) {
         // and without an ACK, so the sender's retransmission is still accepted later.
         var relSeq = -1
         if (frame.channel == Channels.DATA_RELIABLE) {
-            if (frame.payload.size < 3) return drop("SHORT_RELIABLE")
+            if (frame.payload.size < 2) return drop("SHORT_RELIABLE")
             relSeq = Be.u16(frame.payload, 0)
             val buf = ordered.getOrPut(frame.sender) { InOrderBuffer() }
             if (buf.classify(relSeq) == InOrderBuffer.Status.TOO_FAR_AHEAD) return drop("TOO_FAR_AHEAD")
@@ -56,6 +56,8 @@ public class Receiver(private val codec: FrameCodec) {
             ReplayWindow.Result.NEW -> {}
             ReplayWindow.Result.DUPLICATE -> {
                 if (frame.ackRequested) batcher(linkId).add(ackEntry, nowMs)
+                // Delivered before a host change and sent again after it: only its number is new.
+                if (relSeq >= 0) ordered.getValue(frame.sender).fill(relSeq, frame.payload.copyOf(2), nowMs)
                 return Result.Duplicate
             }
             // Too old to judge: no ACK, so the sender's give-up surfaces it (never a silent loss).
@@ -79,7 +81,7 @@ public class Receiver(private val codec: FrameCodec) {
             }
             Channels.DATA_RELIABLE -> {
                 val (status, out) = ordered.getValue(frame.sender).accept(relSeq, frame.payload, nowMs)
-                if (status == InOrderBuffer.Status.DUPLICATE) emptyList() else out.map { reliableDelivery(frame.sender, it) }
+                if (status == InOrderBuffer.Status.DUPLICATE) emptyList() else reliableDeliveries(frame.sender, out)
             }
             Channels.DATA_UNRELIABLE -> {
                 if (frame.payload.isEmpty()) return drop("SHORT_UNRELIABLE")
@@ -96,9 +98,11 @@ public class Receiver(private val codec: FrameCodec) {
 
     /** Reliable data released by ending a settle time (§5). Call regularly, e.g. every 10 ms. */
     public fun pollOrdered(nowMs: Long): List<Delivery> =
-        ordered.flatMap { (sender, buf) -> buf.poll(nowMs).map { reliableDelivery(sender, it) } }
+        ordered.flatMap { (sender, buf) -> reliableDeliveries(sender, buf.poll(nowMs)) }
 
-    private fun reliableDelivery(sender: Int, p: ByteArray) = Delivery.Data(sender, p[2].toInt() and 0xFF, true, p.copyOfRange(3, p.size))
+    /** A payload with only its relSeq is a filler: it counts, but there is nothing to deliver (§5). */
+    private fun reliableDeliveries(sender: Int, payloads: List<ByteArray>) = payloads.filter { it.size > 2 }
+        .map { p -> Delivery.Data(sender, p[2].toInt() and 0xFF, true, p.copyOfRange(3, p.size)) }
 
     /** ACK message due on [linkId], if any (call regularly, e.g. every 10 ms). */
     public fun pollAck(linkId: String, nowMs: Long): Control.Ack? = acks[linkId]?.poll(nowMs)
@@ -115,11 +119,11 @@ public class Receiver(private val codec: FrameCodec) {
     public fun setBaseline(sender: Int, relSeq: Int, nowMs: Long, onlyIfUnknown: Boolean = false): List<Delivery> {
         val buf = ordered.getOrPut(sender) { InOrderBuffer() }
         if (onlyIfUnknown && buf.hasBaseline) return emptyList()
-        return buf.setBaseline(relSeq, nowMs).map { reliableDelivery(sender, it) }
+        return reliableDeliveries(sender, buf.setBaseline(relSeq, nowMs))
     }
 
-    /** The next relSeq expected from [sender], or 1 when nothing is known (a new member starts at 1). */
-    public fun nextExpected(sender: Int): Int = ordered[sender]?.nextExpected ?: 1
+    /** The relSeq after the newest one received from [sender], or 1 when nothing is known (a new member starts at 1). */
+    public fun nextNew(sender: Int): Int = ordered[sender]?.nextNew ?: 1
 
     /** Holes skipped so far, across senders (diagnostics). */
     public val gapsSkipped: Int get() = ordered.values.sumOf { it.skipped }

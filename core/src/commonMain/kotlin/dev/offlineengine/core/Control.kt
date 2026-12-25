@@ -14,22 +14,30 @@ public enum class Platform(public val code: Int) {
 /** [nextRelSeq]: the host's next expected channel-1 relSeq from this member (wire protocol §5). */
 public data class Member(val memberId: Int, val platform: Platform, val isHost: Boolean, val name: String, val nextRelSeq: Int = 1)
 
-/** Room roster plus the host successor list (wire protocol §6, §6.2). */
-public data class Roster(val members: List<Member>, val successors: List<Int>)
+/**
+ * Room roster plus the host successor list (wire protocol §6, §6.2). [missing]: ids of members who
+ * vanished without leaving, so that the next host knows who to look for (§6.3).
+ */
+public data class Roster(val members: List<Member>, val successors: List<Int>, val missing: List<Int> = emptyList())
 
 public data class AckEntry(val sender: Int, val seq: Long)
 
 /** Control messages on channel 0 (wire protocol §6). */
 public sealed class Control {
-    /** [previousMemberId] non-null = rejoin after a host change (capabilities bit 15, §6.2). */
+    /**
+     * [previousMemberId] non-null = rejoin after a host change (capabilities bit 15, §6.2).
+     * [groupSize] non-null = the sender hosts a part of the room and wants to bring it back (bit 14, §6.3).
+     */
     public class JoinReq(
         public val nonce: ByteArray,
         public val name: String,
         public val platform: Platform,
         capabilities: Int,
         public val previousMemberId: Int? = null,
+        public val groupSize: Int? = null,
     ) : Control() {
-        public val capabilities: Int = if (previousMemberId != null) capabilities or CAP_REJOIN else capabilities and CAP_REJOIN.inv()
+        public val capabilities: Int = (capabilities and (CAP_REJOIN or CAP_GROUP).inv()) or
+            (if (previousMemberId != null) CAP_REJOIN else 0) or (if (groupSize != null) CAP_GROUP else 0)
     }
     public class JoinAck(public val nonce: ByteArray, public val memberId: Int, public val hostId: Int, public val hostMicros: Long, public val roster: Roster) : Control()
     public class JoinReject(public val nonce: ByteArray, public val reason: Int) : Control()
@@ -52,6 +60,7 @@ public sealed class Control {
         public const val HOST_HANDOVER: Int = 9
         public const val MAX_ACK_ENTRIES: Int = 32
         public const val CAP_REJOIN: Int = 0x8000
+        public const val CAP_GROUP: Int = 0x4000
 
         public const val REJECT_FULL: Int = 1
         public const val REJECT_VERSION: Int = 2
@@ -63,6 +72,7 @@ public sealed class Control {
                 is JoinReq -> {
                     w.u8(JOIN_REQ).nonce(m.nonce).str(m.name).u8(m.platform.code).u16(m.capabilities)
                     m.previousMemberId?.let { w.u16(it) }
+                    m.groupSize?.let { w.u8(it) }
                 }
                 is JoinAck -> w.u8(JOIN_ACK).nonce(m.nonce).u16(m.memberId).u16(m.hostId).u64(m.hostMicros).roster(m.roster)
                 is JoinReject -> w.u8(JOIN_REJECT).nonce(m.nonce).u8(m.reason)
@@ -89,7 +99,8 @@ public sealed class Control {
                     val name = r.str()
                     val platform = Platform.of(r.u8())
                     val caps = r.u16()
-                    JoinReq(nonce, name, platform, caps, if (caps and CAP_REJOIN != 0) r.u16() else null)
+                    val previous = if (caps and CAP_REJOIN != 0) r.u16() else null
+                    JoinReq(nonce, name, platform, caps, previous, if (caps and CAP_GROUP != 0) r.u8() else null)
                 }
                 JOIN_ACK -> JoinAck(r.take(16), r.u16(), r.u16(), r.u64(), r.roster())
                 JOIN_REJECT -> JoinReject(r.take(16), r.u8())
@@ -126,6 +137,8 @@ public sealed class Control {
             r.members.forEach { u16(it.memberId).u8(it.platform.code).u8(if (it.isHost) 1 else 0).u16(it.nextRelSeq).str(it.name) }
             u8(r.successors.size)
             r.successors.forEach { u16(it) }
+            u8(r.missing.size)
+            r.missing.forEach { u16(it) }
         }
         fun bytes() = out.toByteArray()
     }
@@ -158,7 +171,7 @@ public sealed class Control {
                 val next = u16()
                 Member(id, platform, isHost, str(), next)
             }
-            return Roster(members, List(u8()) { u16() })
+            return Roster(members, List(u8()) { u16() }, List(u8()) { u16() })
         }
     }
 }

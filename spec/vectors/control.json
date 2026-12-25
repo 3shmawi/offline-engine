@@ -25,6 +25,19 @@
       "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf07526964657220330280010007"
     },
     {
+      "name": "join_req_group",
+      "type": 1,
+      "fields": {
+        "nonce": "a0a1a2a3a4a5a6a7a8a9aaabacadaeaf",
+        "name": "Rider 3",
+        "platform": 1,
+        "capabilities": 49153,
+        "previousMemberId": 7,
+        "groupSize": 3
+      },
+      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf075269646572203301c001000703"
+    },
+    {
       "name": "join_ack",
       "type": 2,
       "fields": {
@@ -59,10 +72,13 @@
           "successors": [
             3,
             2
+          ],
+          "missing": [
+            5
           ]
         }
       },
-      "hex": "02a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0003000100000000075bcd150300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002"
+      "hex": "02a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0003000100000000075bcd150300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002010005"
     },
     {
       "name": "join_reject",
@@ -105,10 +121,13 @@
           "successors": [
             3,
             2
+          ],
+          "missing": [
+            5
           ]
         }
       },
-      "hex": "04000000040300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002"
+      "hex": "04000000040300010101002906486f7374204100020200000706d985d987d8a700030100000107526964657220330200030002010005"
     },
     {
       "name": "leave",
@@ -176,6 +195,10 @@
     {
       "name": "join_req_rejoin_missing_id",
       "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf0752696465722033018000"
+    },
+    {
+      "name": "join_req_group_missing_size",
+      "hex": "01a0a1a2a3a4a5a6a7a8a9aaabacadaeaf075269646572203301c0000007"
     },
     {
       "name": "string_length_past_end",

@@ -59,8 +59,8 @@ final class RoomLoopbackTests: XCTestCase {
         host.create(nowMs: now)
         member.join(nowMs: now)
         XCTAssertTrue(mt.searching)
-        host.onLinkUp(linkId: "L1", nowMs: now)
-        member.onLinkUp(linkId: "L1", nowMs: now)
+        host.onLinkUp(linkId: "L1", nowMs: now, toHost: false)
+        member.onLinkUp(linkId: "L1", nowMs: now, toHost: true)
 
         func run(_ ms: Int64) {
             let end = now + ms

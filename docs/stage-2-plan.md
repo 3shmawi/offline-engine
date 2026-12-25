@@ -8,12 +8,13 @@
 
 | # | Step | Depends on | Status |
 |---|---|---|---|
-| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.4**: 0.2 control ordering, duplicates, flow control; 0.3 rejoin and succession; 0.4 fixes found by simulation |
+| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.6**: 0.2 control ordering, duplicates, flow control; 0.3 rejoin and succession; 0.4 fixes found by simulation; 0.5 voice; 0.6 reunion of a split room (ADR 0007) |
 | 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (33 tests; keys, frames, control messages incl. rejoin, replay window 1024) |
 | 2.3 | Shared-core technology (ADR 0003: KMP) | owner confirmation | **done**: accepted 2026-11-29 |
 | 2.4 | Core part 1: frame codec, key schedule, AEAD, replay window; passes `spec/vectors` on JVM | 2.3 | **done**: 10 tests incl. RFC 5869/8439 vectors |
 | 2.5 | Core part 2: reliability (ACK/retransmit), control messages, join | 2.4 | **done**: control codec, RetransmitQueue (64-frame window), AckBatcher, InOrderBuffer, Receiver pipeline, JoinClient/JoinServer; 38 core tests |
 | 2.6 | Core part 3: room and roster state machine, host succession; loopback and impairment simulator (loss, jitter, reorder) with 8 simulated members | 2.5 | **done**: `Room` + `SimNetwork`; 62 core tests incl. soak over 35 seeds (100/100 in development) |
+| 2.6b | A split room comes back together (§6.3, ADR 0007) | 2.6 | **done** in the simulator: 2,000 random rides in development, 40 in CI |
 | 2.7 | iOS build of the core (XCFramework) + Swift CryptoKit provider pass the same vectors in CI (macOS) | 2.4 | **done**: Kotlin/Native tests on the iOS Simulator + macOS; Swift SDK (`ios/OfflineEngine`, CryptoKit provider) passes 6 tests on macOS **and** the iOS Simulator: vectors, RFC 8439, host + member room |
 | 2.8 | Transport choice ADR from Stage 1 evidence | **G1/G2 evidence** | blocked on device tests |
 | 2.9 | Production transport adapters (promoted from the spikes) behind `Link`; encrypted hotspot credentials | 2.8 | blocked |

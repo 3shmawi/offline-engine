@@ -31,12 +31,14 @@ class ControlVectorsTest {
             Member(m.i("memberId"), Platform.of(m.i("platform")), m.getValue("isHost").jsonPrimitive.boolean, m.s("name"), m.i("nextRelSeq"))
         },
         o.getValue("successors").jsonArray.map { it.jsonPrimitive.int },
+        o.getValue("missing").jsonArray.map { it.jsonPrimitive.int },
     )
 
     private fun expected(name: String, f: JsonObject): Control = when (name) {
-        "join_req", "join_req_rejoin" -> Control.JoinReq(
+        "join_req", "join_req_rejoin", "join_req_group" -> Control.JoinReq(
             hex(f.s("nonce")), f.s("name"), Platform.of(f.i("platform")), f.i("capabilities"),
             if (f.containsKey("previousMemberId")) f.i("previousMemberId") else null,
+            if (f.containsKey("groupSize")) f.i("groupSize") else null,
         )
         "join_ack" -> Control.JoinAck(hex(f.s("nonce")), f.i("memberId"), f.i("hostId"), f.l("hostMicros"), roster(f.getValue("roster").o))
         "join_reject" -> Control.JoinReject(hex(f.s("nonce")), f.i("reason"))

@@ -1,10 +1,11 @@
 # Wire protocol v2 (engine)
 
-- **Status:** DRAFT 0.5, 2026-12-24.
+- **Status:** DRAFT 0.6, 2026-12-25.
 - **Changes in 0.2:** control channel ordering (§5), duplicate handling and flow control (§8), join retry timing and replay note (§6.1).
 - **Changes in 0.3:** rejoin field in JOIN_REQ (§6), host succession procedure made concrete (§6.2).
 - **Changes in 0.4** (found by the 8-member loss simulation): replay window 1024 with too-old frames not ACKed, capped backoff with a 10 s give-up, rejoin of any free former id, carry-over of unACKed frames, `nextRelSeq` in roster entries, ordering baselines and gap skip (§5, §6, §6.2, §8).
 - **Changes in 0.5:** voice payload (§9, ADR 0005). Nothing else changed on the air.
+- **Changes in 0.6** (ADR 0007): two parts of a split room find each other again (§6.3). For that: `groupSize` in JOIN_REQ, the missing members in the roster, HOST_HANDOVER in use, new ids from a random start after a takeover, filler frames (§5). Capacity now also counts for a rejoin.
 - **Scope:** the engine's on-air format between devices in a room, independent of transport.
 - **Supersedes:** nothing. The Stage 1 probe format (`spikes/PROTOCOL.md`, version 1) is for measurement only.
 
@@ -96,7 +97,7 @@ They count each drop in diagnostics.
 - Apps see channels 1 and 2 as numbered **app channels** 0–255 with a chosen reliability, so the engine keeps a fixed, small set of on-air channels.
 - **Ordering (channel 1 only):** the encrypted payload of a data-reliable frame starts with a **u16 `relSeq`**, counting per sender from 1 and wrapping modulo 2¹⁶.
   - Receivers deliver in `relSeq` order and buffer up to **256** frames out of order per sender. That is 4× the in-flight limit of §8, so waiting out a hole doesn't overflow the buffer.
-  - **Baselines.** Each roster entry carries `nextRelSeq`: the host's next expected `relSeq` from that member (for the host itself, its own next).
+  - **Baselines.** Each roster entry carries `nextRelSeq`: the number after the newest `relSeq` the host has received from that member (for the host itself, its own next).
     - On JOIN_ACK, a member sets the expected `relSeq` of every other member to that value. This replaces any earlier state, so on a rejoin, messages sent while it was away are skipped.
     - A member that appears in a later ROSTER gets the `nextRelSeq` listed there (1 for a brand-new member). The host does the same for members joining it.
     - **Fallback:** if a frame arrives from a sender with no baseline (it should not happen), the receiver holds that sender's frames for a 300 ms settle time and starts at the lowest held.
@@ -104,6 +105,11 @@ They count each drop in diagnostics.
     - 11 s is longer than the 10 s retransmission give-up (§8), so a frame that can still arrive is never skipped. The 0.4 soak test caught an earlier 5 s value doing exactly that.
     - A hole that old means the frame is gone: the host holding it died, or its link was dropped. Without the skip, one lost frame would block that sender forever.
     - **Cost:** in that rare case, later messages from that sender wait up to 11 s.
+  - **Continuing after a rejoin.** The rejoining member looks at its own roster entry in JOIN_ACK:
+    - With no unACKed frames, it continues at `nextRelSeq`. Higher numbers it has used were only seen in another part of the room (§6.3).
+    - With unACKed frames, it sends them again, unchanged. For every other number from `nextRelSeq` up to its own next, it sends a **filler**: a reliable channel 1 frame whose payload is only the `relSeq`. A filler counts as received and delivers nothing.
+    - If more than 128 fillers would be needed, or its own next is below `nextRelSeq`, it drops the unACKed frames and continues at `nextRelSeq`.
+  - **Sent again, but already seen.** After a host change, a receiver can get a frame that the replay window knows but whose `relSeq` is still open. It treats the frame as a filler: the app already has the message.
   - Control frames (channel 0) carry no `relSeq`.
 
 ## 6. Control messages (channel 0)
@@ -112,7 +118,7 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
 
 | Type | Name | Direction | Body |
 |---|---|---|---|
-| 1 | JOIN_REQ | member → host | `nonce[16] ‖ str name ‖ u8 platform (1 = android, 2 = ios) ‖ u16 capabilities [‖ u16 previousMemberId if capabilities bit 15]` |
+| 1 | JOIN_REQ | member → host | `nonce[16] ‖ str name ‖ u8 platform (1 = android, 2 = ios) ‖ u16 capabilities [‖ u16 previousMemberId if capabilities bit 15] [‖ u8 groupSize if capabilities bit 14]` |
 | 2 | JOIN_ACK | host → member | `nonce[16] (echoed) ‖ u16 memberId ‖ u16 hostId ‖ u64 hostMicros ‖ roster` |
 | 3 | JOIN_REJECT | host → member | `nonce[16] ‖ u8 reason (1 = full, 2 = version, 3 = other)` |
 | 4 | ROSTER | host → all | `u32 rosterVersion ‖ roster` |
@@ -120,17 +126,18 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
 | 6 | PING | either direction on a link | `u32 pingId ‖ u64 senderMicros` |
 | 7 | PONG | reply | `u32 pingId ‖ u64 echoedMicros` |
 | 8 | ACK | receiver → previous hop | §8 |
-| 9 | HOST_HANDOVER | new host → all | `u16 newHostId ‖ u32 rosterVersion` |
+| 9 | HOST_HANDOVER | host → its members | `u16 newHostId ‖ u32 rosterVersion` (§6.3) |
 
 **Roster encoding:**
 - `u8 count`, then per member: `u16 memberId ‖ u8 platform ‖ u8 flags (bit 0 = host) ‖ u16 nextRelSeq ‖ str name`. `nextRelSeq` is defined in §5.
 - Then the **successor list**: `u8 count ‖ u16 memberId…`.
+- Then the **missing list**: `u8 count ‖ u16 memberId…`, at most 16 ids (the newest). These members vanished without a LEAVE (§6.3).
 
 ### 6.1 Join
 
 1. The member opens a link to the host (transport-specific; §7).
 2. The member sends JOIN_REQ: sender `0xFFFF`, random `seq`, `joinKey`, **flags 0**, and a fresh random `nonce`. Join messages are never ACKed: the retries in step 6 are their reliability, and JOIN_ACK/JOIN_REJECT answer them.
-3. The host checks capacity (default 8) and answers on the same link:
+3. The host checks that the room stays within its capacity (default 8, `groupSize` counts) and answers on the same link:
    - JOIN_ACK, encrypted under `joinKey` with the host's own `sender` and `seq`, or
    - JOIN_REJECT.
 4. The host then sends a ROSTER to everyone.
@@ -141,7 +148,7 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
 
 ### 6.2 Host succession
 
-- The host keeps the **successor list** in the roster: Android members first (they can advertise in the background and host a hotspot), then the rest, in join order.
+- The host keeps the **successor list** in the roster: Android members first (they can advertise in the background and host a hotspot), then the rest, each by member id.
 - **Detection:** a member considers the host lost after `hostTimeout` without any frame from it. The default of 3 s will be tuned from Stage 1 evidence.
 - **Takeover schedule:**
   - Each member that detects the loss starts a clock at that moment.
@@ -151,20 +158,41 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
 - **Becoming host:**
   - The new host keeps its memberId and removes the old host from the roster.
   - It keeps the other members' entries **reserved for rejoin** for `rejoinGrace` (default 10 s), increments `rosterVersion` and starts advertising (§7).
-  - New memberIds continue above the highest id in the roster.
+  - New memberIds count up from a **random** start in 256–61695, and skip ids that are known in the room. The old host may be alive and give out ids too, and the same id for two phones would mean the same key and the same nonces (§4).
 - **Rejoining:**
   - Every other member looks for a host with the room's `roomTag` and sends JOIN_REQ with capabilities bit 15 set and its `previousMemberId`.
-  - The host gives the previous id back if it was ever a member id of this room and no live link holds it now. Reserved ids, and ids of members whose link timed out, both qualify; the first link to claim an id wins.
+  - The host gives the previous id back, unless it is the host's own.
+  - If another link still holds that id, the host does not answer. That link belongs to the same phone and is about to time out; the retry after 1 s or 3 s (§6.1) finds the id free.
   - The host drops reservations nobody claimed after `rejoinGrace` and broadcasts a ROSTER.
   - A rejoined member keeps its sequence counter and `relSeq` counter. It **re-sends its unACKed reliable frames** (same bytes) on the new link, so its own messages have no gap. The host does the same for frames it still held for that member.
+- **Alone after a takeover**, a phone hosts, but the app still sees `reconnecting` with the last known roster until somebody joins. The exception is a room where everybody else left on purpose.
 - **If no candidate is left**, a member reports `roomLost`.
 - In-flight reliable frames that only the old host held are lost (§8). Apps see a `hostChanged` event.
-- Split brain is not handled in v2. If two hosts appear, members follow the one lower in the successor list.
+
+### 6.3 Reunion of a split room
+
+A phone out of range can't tell whether it lost the group or the host died. So each part of the room gets a host (§6.2), and the parts look for each other:
+
+- **Who is missing.** A host keeps the ids of members whose link broke without a LEAVE, and sends them in every roster. A new host starts with that list plus the old roster, without an old host that sent LEAVE. An id leaves the list when it joins again.
+- **Who searches.** A host searches for another host of the same `roomTag`, while hosting, as long as its part (itself included) is **not larger than the missing list**. So the larger part keeps its radio for the voice, and of any two parts at least one searches.
+- **Joining.** The host that finds another one sends JOIN_REQ on that link with its `previousMemberId` and `groupSize` (bit 14). It keeps hosting until the answer:
+  - **JOIN_ACK:** it sends HOST_HANDOVER to its members, closes their links, stops hosting, and is now a member.
+  - **JOIN_REJECT or no answer:** it keeps hosting and searches again after 5 s. Exception: alone and the room is full, it gives up like any member.
+- **Both ask at the same time.** A host that gets such a JOIN_REQ while its own is open compares the two hosts: Android before others, then the lower id. The better one drops its own request and accepts. The other one rejects with reason 3.
+- **HOST_HANDOVER.** The members search for a host and rejoin. The takeover clock (§6.2) starts only after `rejoinGrace`, because a host is known to exist. If the message is lost, they follow §6.2, and their new part finds the room the same way.
+- **Messages.** What was sent while the room was split stays in the part where it was sent. Reliable frames that were still unACKed when the link broke are sent again (§5).
+
+**Known limits**
+- The parts must be in range of each other's **host**. There is no mesh.
+- If new people join both parts while the room is split in halves, both can count as the larger part, and nobody searches.
+- A phone whose app was killed comes back as a new member. Its old id stays on the missing list.
+- **UNVERIFIED on phones:** a host has to scan while it advertises, and an iPhone with a locked screen can't be found by every phone. In the simulator, a phone that can search but not be found does come back.
 
 ## 7. Discovery (per transport, informative)
 
 - **BLE:** the host advertises the engine service UUID with **service data = roomTag (4 B)**. Members scan and connect only to a matching roomTag. Then the GATT/L2CAP setup works as in the Stage 1 spike (PSM characteristic).
 - **Wi-Fi hotspot:** BLE discovery as above. A GATT characteristic carries the hotspot SSID/passphrase/IP **encrypted under `joinKey`** (nonce = 12 random bytes prepended), not in clear text as in the spike. Then UDP to `hostIp:47000`.
+- **Scanning while hosting (§6.3):** with members connected, scan rarely, because the scan takes radio time from the voice. How rarely needs measurements.
 
 Final choices follow the Stage 1 evidence (ADR to come).
 
@@ -223,6 +251,6 @@ Opus settings: constant bitrate, so the size of a sealed frame says nothing abou
 ## 11. Open questions
 
 1. ~~Rejoin encoding~~: settled in 0.3 (§6, §6.2).
-2. HOST_HANDOVER (type 9) is defined but not needed by the 0.3 procedure. JOIN_ACK already carries `hostId`. Keep it or remove it in 0.4.
+2. ~~HOST_HANDOVER~~: used since 0.6 (§6.3).
 3. Default timeouts. These need Stage 1 RTT and loss data.
 4. Whether voice frames (channel 3) use a shorter header. Saving 8 bytes per frame matters on BLE: 32 B overhead on a ~45 B Opus frame is a lot. To decide in Stage 3, with measurements. The voice payload of 0.5 adds 3 bytes per packet and 1 per frame.

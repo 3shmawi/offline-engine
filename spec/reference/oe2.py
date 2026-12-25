@@ -154,26 +154,35 @@ class Member:
 class Roster:
     members: list[Member] = field(default_factory=list)
     successors: list[int] = field(default_factory=list)
+    missing: list[int] = field(default_factory=list)  # vanished without leaving
 
     def encode(self) -> bytes:
         out = bytes([len(self.members)])
         for m in self.members:
             out += struct.pack(">HBBH", m.member_id, m.platform, 1 if m.is_host else 0, m.next_rel_seq) + _str(m.name)
-        out += bytes([len(self.successors)]) + b"".join(struct.pack(">H", s) for s in self.successors)
+        for ids in (self.successors, self.missing):
+            out += bytes([len(ids)]) + b"".join(struct.pack(">H", i) for i in ids)
         return out
 
 
 CAP_REJOIN = 0x8000
+CAP_GROUP = 0x4000
 
 
-def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0, previous_member_id: int | None = None) -> bytes:
+def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0, previous_member_id: int | None = None,
+             group_size: int | None = None) -> bytes:
     assert len(nonce16) == 16
     if previous_member_id is not None:
         capabilities |= CAP_REJOIN
     elif capabilities & CAP_REJOIN:
         raise ValueError("rejoin bit set without previous_member_id")
+    if group_size is not None:
+        capabilities |= CAP_GROUP
+    elif capabilities & CAP_GROUP:
+        raise ValueError("group bit set without group_size")
     out = bytes([JOIN_REQ]) + nonce16 + _str(name) + struct.pack(">BH", platform, capabilities)
-    return out + (struct.pack(">H", previous_member_id) if previous_member_id is not None else b"")
+    out += struct.pack(">H", previous_member_id) if previous_member_id is not None else b""
+    return out + (bytes([group_size]) if group_size is not None else b"")
 
 
 def join_ack(nonce16: bytes, member_id: int, host_id: int, host_micros: int, roster: Roster) -> bytes:
@@ -286,7 +295,7 @@ def _roster(r: _Reader) -> dict:
     for _ in range(r.u8()):
         mid, plat, flags, nrs = r.u16(), r.u8(), r.u8(), r.u16()
         members.append({"memberId": mid, "platform": plat, "isHost": bool(flags & 1), "nextRelSeq": nrs, "name": r.str()})
-    return {"members": members, "successors": [r.u16() for _ in range(r.u8())]}
+    return {"members": members, "successors": [r.u16() for _ in range(r.u8())], "missing": [r.u16() for _ in range(r.u8())]}
 
 
 def decode_control(b: bytes) -> dict | None:
@@ -297,6 +306,8 @@ def decode_control(b: bytes) -> dict | None:
         f = {"nonce": r.take(16).hex(), "name": r.str(), "platform": r.u8(), "capabilities": r.u16()}
         if f["capabilities"] & CAP_REJOIN:
             f["previousMemberId"] = r.u16()
+        if f["capabilities"] & CAP_GROUP:
+            f["groupSize"] = r.u8()
     elif t == JOIN_ACK:
         f = {"nonce": r.take(16).hex(), "memberId": r.u16(), "hostId": r.u16(), "hostMicros": r.u64(), "roster": _roster(r)}
     elif t == JOIN_REJECT:

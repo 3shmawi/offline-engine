@@ -20,6 +20,7 @@ def write(name, doc):
 roster = oe2.Roster(
     members=[oe2.Member(1, 1, True, "Host A", 41), oe2.Member(2, 2, False, "مها", 7), oe2.Member(3, 1, False, "Rider 3", 1)],
     successors=[3, 2],
+    missing=[5],
 )
 
 write("keys", {
@@ -77,6 +78,7 @@ roster_fields = {
     "members": [{"memberId": m.member_id, "platform": m.platform, "isHost": m.is_host, "nextRelSeq": m.next_rel_seq, "name": m.name}
                 for m in roster.members],
     "successors": roster.successors,
+    "missing": roster.missing,
 }
 control = [
     {"name": "join_req", "type": oe2.JOIN_REQ, "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0x0001},
@@ -84,6 +86,9 @@ control = [
     {"name": "join_req_rejoin", "type": oe2.JOIN_REQ,
      "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 2, "capabilities": 0x8001, "previousMemberId": 7},
      "hex": oe2.join_req(n16, "Rider 3", 2, 0x0001, previous_member_id=7).hex()},
+    {"name": "join_req_group", "type": oe2.JOIN_REQ,
+     "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0xC001, "previousMemberId": 7, "groupSize": 3},
+     "hex": oe2.join_req(n16, "Rider 3", 1, 0x0001, previous_member_id=7, group_size=3).hex()},
     {"name": "join_ack", "type": oe2.JOIN_ACK, "fields": {"nonce": n16.hex(), "memberId": 3, "hostId": 1, "hostMicros": 123456789, "roster": roster_fields},
      "hex": oe2.join_ack(n16, 3, 1, 123456789, roster).hex()},
     {"name": "join_reject", "type": oe2.JOIN_REJECT, "fields": {"nonce": n16.hex(), "reason": 1}, "hex": oe2.join_reject(n16, 1).hex()},
@@ -99,6 +104,7 @@ malformed = [
     {"name": "empty", "hex": ""},
     {"name": "join_req_truncated", "hex": oe2.join_req(n16, "Rider 3", 1)[:-1].hex()},
     {"name": "join_req_rejoin_missing_id", "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=7)[:-2].hex()},
+    {"name": "join_req_group_missing_size", "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=7, group_size=3)[:-1].hex()},
     {"name": "string_length_past_end", "hex": (bytes([oe2.JOIN_REQ]) + n16 + bytes([200]) + b"ab").hex()},
     {"name": "ack_count_past_end", "hex": bytes([oe2.ACK, 3, 0, 1, 0, 0, 0, 1]).hex()},
     {"name": "ack_too_many_entries", "hex": (bytes([oe2.ACK, 33]) + bytes(6 * 33)).hex()},
