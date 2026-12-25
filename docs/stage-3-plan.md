@@ -8,7 +8,7 @@
 | 3.1 | Voice packet format and vectors (`docs/wire-protocol.md` §9) | no | done |
 | 3.2 | `voice/`: Opus, backup copies, dropping old audio, delay buffer, concealment, mixer with limiter (ADR 0005) | no | done, tested on a computer only |
 | 3.3 | Ride simulator runs that code instead of a model of it | no | done |
-| 3.4 | Range test button in the test apps: Wi-Fi band, signal, lost audio, load of the wind filter | to use it | next, needs the owner's go-ahead |
+| 3.4 | Range test button in the test apps: lost voice and delay at each stop, plus Wi-Fi signal and band where the phone can read them ([docs/testing.md](testing.md)). The load of the wind filter is not measured yet | to use it | built, tested on a computer only; the walk is pending |
 | 3.5 | A walk with two phones at 10, 30 and 50 m; choose the link | yes | open |
 | 3.6 | Microphone, speaker and headset code on Android and iOS around `voice/` | yes | after 3.5 |
 | 3.7 | Voice detection for Open Mic, push-to-talk, optional wind filter (DPDFNet) | partly | after 3.6 |
