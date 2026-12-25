@@ -1,0 +1,20 @@
+name: offline_voice
+description: Live group voice in an offline_engine room. The API and a fake voice; the real one is not connected yet.
+version: 0.1.0
+publish_to: none
+repository: https://github.com/3shmawi/offline-engine
+
+environment:
+  sdk: ^3.13.0
+  flutter: ">=3.47.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  offline_engine:
+    path: ../offline_engine
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: 11.0.0

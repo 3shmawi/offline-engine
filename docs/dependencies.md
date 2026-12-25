@@ -44,6 +44,13 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | libopus | 1.6.1 (2026-01-14), sha256 `6ffcb593207be92584df15b32466ed64bbec99109f007c82205f0194572411a1` | BSD-3-Clause | speech codec in `voice/`. **Will ship in the apps** | newest release on [opus-codec.org](https://opus-codec.org/downloads/), checked 2026-12-24. Downloaded by `voice/CMakeLists.txt` and `tools/voice-bench/setup.sh`, not committed |
 | CMake | 3.22 or newer | BSD-3-Clause | builds `voice/` and its tests | the Android NDK build will use the same file |
 
+## Stage 4
+
+| Component | Version | Licence | Used for | Notes |
+|---|---|---|---|---|
+| Flutter | 3.47.8 in CI (framework `737ba8f`), minimum 3.47; Dart 3.13 | BSD-3-Clause | `flutter/` | same version as `flutter-project-kit` at `eeace85`. Tests also pass on 3.50.4, the newest stable. Checked 2026-12-25 |
+| very_good_analysis | 11.0.0 | MIT | lints, development only | not shipped. The newest version that supports Dart 3.13 (11.1.0 needs 3.14). Checked 2026-12-25 |
+
 ## Platform APIs used, and the docs to check
 
 | API | Where | Check before Stage 2 |
