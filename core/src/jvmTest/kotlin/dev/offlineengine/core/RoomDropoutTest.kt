@@ -104,6 +104,25 @@ class RoomDropoutTest {
         assertEquals((1..10).toList(), r.numbersFrom(a, b))
     }
 
+    /** Sent in the seconds before the phones notice that the contact is gone, and nobody can have it yet. */
+    @Test
+    fun theLastWordsBeforeADropoutArriveHoweverLongItTakes() {
+        for (size in listOf(2, 4, 8)) for (who in 0 until size) for (awayMs in listOf(2_000L, 5_000L, 12_000L, 60_000L)) for (lossPct in listOf(0.0, 10.0)) {
+            val case = "$size phones, node $who away for $awayMs ms, $lossPct % loss"
+            val r = SplitRoom(SimNetwork(seed = 2000 + who, lossPct = lossPct, jitterMs = 20), size)
+            val n = r.nodes[who]
+            n.away = true
+            repeat(3) { r.sendFrom(n); r.net.run(200) }
+            r.net.run(awayMs - 600)
+            n.away = false
+            assertTrue(r.run(30_000) { r.together() }, "$case: ${r.describe()}")
+            r.net.run(500)
+            assertTrue(r.sendFrom(n), case)
+            r.net.run(8_000)
+            for (other in r.nodes - n) assertEquals((1..4).toList(), r.numbersFrom(n, other), "$case: at ${other.name}")
+        }
+    }
+
     @Test
     fun messagesOfTheNextHostSentWhileTheOldOneWasDyingArrive() {
         val r = SplitRoom(SimNetwork(seed = 7), 4, iPhone = { false })

@@ -1,4 +1,4 @@
-# ADR 0006 — Two hosts of one room become one again
+# ADR 0008 — Two hosts of one room become one again
 
 - **Status:** Proposed; for the owner's review
 - **Date:** 2026-12-25
@@ -47,19 +47,20 @@ Simulation only. It is not evidence for a gate (`CLAUDE.md` rule 2). It finds an
 |---|---|---|
 | Table above: any phone away for 2, 5, 10 or 30 s, no loss | all | 0.35 s after the return |
 | The same at 10 % loss and up to 50 ms jitter | all | 3.5 s |
-| 8,000 random splits into up to 3 groups, 2 to 8 phones, 0 to 20 % loss, half of them with iPhone hosts hidden from Android | all | 26 s (median 0.9 s, 95 % within 9.4 s) |
-| 6,000 random splits in which phones also join, leave and die | all | 26 s |
+| 8,000 random splits into up to 3 groups, 2 to 8 phones, 0 to 20 % loss, half of them with iPhone hosts hidden from Android | all | 35 s (median 0.9 s, 95 % within 9.2 s) |
+| 4,000 random splits in which phones also join, leave and die, up to 10 % loss | all | 26 s |
 
-- Runs over 15 s are 36 of the 8,000, and 34 of those are at 20 % loss. A lost JOIN_REQ is repeated only at 1, 3 and 7 s.
+- Runs over 15 s are 28 of the 8,000, and 27 of those are at 20 % loss. A lost JOIN_REQ is repeated only at 1, 3 and 7 s.
 - Smaller versions of all of these run in CI (`RoomDropoutTest`, `RoomSplitTest`).
-- The simulator also found two older faults, both fixed here. In each, unACKed messages were sent again and then thrown away as old:
-  - messages that the host still held for a member that dropped out and came back
-  - messages that a member had just sent when its host died and it became the next host.
+- The simulator also found older faults, fixed here:
+  - Messages that a phone sent in its last seconds of contact were lost if it stayed away for longer than 10 s.
+  - UnACKed messages were sent again and then thrown away as old. That hit messages that the host still held for a member that dropped out and came back, and messages that a member had just sent when its host died and it became the next host.
 
 ## Limits that remain
 
 - **A new Android phone can't join while an iPhone in the background is host.** It can't find that host. Phones that were in the room before are not affected, because the iPhone host looks for them.
 - Messages from one group during a split never reach the other group.
+- A group with members scans for 5 s of every 15 s while somebody is missing, and after every takeover. That takes radio time from the voice. How much has to be measured on phones.
 - Two groups that together exceed the capacity stay apart until there is space.
 - New members who join two separated groups can get the same random id, about 1 in 65,000 per pair. Until the groups meet, those two phones share a key and nonces, so someone who records both could learn about the content of their frames. After the meeting, one of them gets a new id.
 - `docs/wire-protocol.md` §6.3 lists the smaller ones.

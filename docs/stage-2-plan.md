@@ -8,7 +8,7 @@
 
 | # | Step | Depends on | Status |
 |---|---|---|---|
-| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.6**: 0.2 control ordering, duplicates, flow control; 0.3 rejoin and succession; 0.4 fixes found by simulation; 0.5 voice payload; 0.6 two hosts of one room (ADR 0006) |
+| 2.1 | Wire protocol spec v2 (`docs/wire-protocol.md`) | — | **draft 0.6**: 0.2 control ordering, duplicates, flow control; 0.3 rejoin and succession; 0.4 fixes found by simulation; 0.5 voice payload; 0.6 two hosts of one room (ADR 0008) |
 | 2.2 | Python reference and conformance vectors (`spec/`) | 2.1 | **done** (33 tests; keys, frames, control messages incl. rejoin, replay window 1024) |
 | 2.3 | Shared-core technology (ADR 0003: KMP) | owner confirmation | **done**: accepted 2026-11-29 |
 | 2.4 | Core part 1: frame codec, key schedule, AEAD, replay window; passes `spec/vectors` on JVM | 2.3 | **done**: 10 tests incl. RFC 5869/8439 vectors |
@@ -36,7 +36,7 @@
 ## Split rooms (draft 0.6, 2026-12-25)
 
 - **Problem:** a phone out of range for more than about 3 s became the host of an empty room, and the two hosts never met again. This broke T11 in the simulator.
-- **Fix:** hosts look for each other, one joins the other, and everyone keeps their member id. Rules in `docs/wire-protocol.md` §6.3, reasons and numbers in ADR 0006.
+- **Fix:** hosts look for each other, one joins the other, and everyone keeps their member id. Rules in `docs/wire-protocol.md` §6.3, reasons and numbers in ADR 0008.
 - **Tests:** `RoomDropoutTest` (2, 4 and 8 phones; host and every member away for 2, 5, 10 and 30 s; with and without loss) and `RoomSplitTest` (groups that split and meet, message order, ids, capacity, 400 random runs). `SimNetwork` can take phones out of range (`Node.away`, `Node.zone`).
 - **For step 2.9 on real phones:** hosting and scanning at the same time is UNVERIFIED. An iPhone host can't advertise the roomTag.
 

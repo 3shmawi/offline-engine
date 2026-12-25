@@ -56,7 +56,7 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | `AVAudioSession` `.playAndRecord` / `.voiceChat` / `.allowBluetoothHFP` | iOS audio load | the iOS 26 SDK renamed `.allowBluetooth` to `.allowBluetoothHFP` (same option, available back to iOS 8) |
 | `AudioManager.setCommunicationDevice` | Android audio load | API 31+; API 29–30 falls back to `startBluetoothSco` |
 
-### Hosting and searching at the same time (checked 2026-12-25, ADR 0006)
+### Hosting and searching at the same time (checked 2026-12-25, ADR 0008)
 
 | API | Where | Result |
 |---|---|---|

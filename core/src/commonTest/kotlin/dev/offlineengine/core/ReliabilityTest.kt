@@ -212,6 +212,18 @@ class ReliabilityTest {
     }
 
     @Test
+    fun aHoleBeforeSkippedRelSeqsIsGivenUpToo() {
+        val buf = InOrderBuffer(gapSkipMs = 5_000)
+        buf.setBaseline(4, 0)
+        buf.skip(SkipRange(5, 7), 100) // 4 is missing, and there is nothing to hold
+        buf.poll(5_099)
+        assertEquals(4, buf.nextExpected)
+        buf.poll(5_100)
+        assertEquals(12, buf.nextExpected)
+        assertEquals(1, buf.accept(12, b(12), 6_000).second.size, "no second wait")
+    }
+
+    @Test
     fun skipRangesThatCoverEverythingDoNotHang() {
         val buf = InOrderBuffer()
         for (i in 0 until 4) buf.skip(SkipRange(i * 0x4000, 0x4000), 0)

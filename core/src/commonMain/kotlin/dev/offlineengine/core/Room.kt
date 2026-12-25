@@ -150,13 +150,15 @@ public class Room(
     private val everKnown = HashSet<Int>() // every memberId ever seen in this room's roster
     // Frames a dropped member never ACKed, re-offered if it rejoins (§6.2), with expiry.
     private val orphans = HashMap<Int, Pair<Long, List<Pair<RetransmitQueue.Key, ByteArray>>>>()
-    // After a takeover: our own frames the old host never ACKed, offered to every rejoining member.
-    private var takeoverCarry: List<Pair<RetransmitQueue.Key, ByteArray>> = emptyList()
+
+    // Our own frames that nobody ACKed when the contact broke: for the next host, or as host for every
+    // member that rejoins. Kept while this device is alone, then for rejoinGrace after the first one is back.
+    private var carry: List<Pair<RetransmitQueue.Key, ByteArray>> = emptyList()
+    private var carryUntilMs = Long.MAX_VALUE
 
     private val leaving = LinkedHashMap<String, Leaving>()
 
     // Member state
-    private var carry: List<Pair<RetransmitQueue.Key, ByteArray>> = emptyList() // unACKed own frames from the last host link
     private var joinClient: JoinClient? = null
     private var hostLink: String? = null
     private var lostAtMs = 0L
@@ -259,13 +261,17 @@ public class Room(
                 if (!left) {
                     val pending = l.queue.drain().filter { relSeqOf(it.second) != null }
                     if (pending.isNotEmpty()) orphans[id] = (nowMs + config.rejoinGraceMs) to pending
+                    if (membersOnLinks() == 0) { // now alone, for who knows how long
+                        keepOwn(orphans.values.flatMap { it.second })
+                        carryUntilMs = Long.MAX_VALUE
+                    }
                     if (missing.isEmpty()) burstsFromMs = nowMs
                     missing += id
                 }
                 removeMember(id, nowMs)
             }
         } else if (linkId == hostLink) {
-            carry = carry + l.queue.drain().filter { it.first.sender == memberId && relSeqOf(it.second) != null && carry.none { c -> c.first == it.first } }
+            keepOwn(l.queue.drain())
             hostLink = null
             joinClient = null
             when (state) {
@@ -298,7 +304,7 @@ public class Room(
         leaving.values.toList().forEach { leavingTimers(it, nowMs) }
         if (hosting) {
             orphans.entries.removeAll { it.value.first <= nowMs }
-            if (nowMs >= reservedUntilMs) takeoverCarry = emptyList()
+            if (nowMs >= carryUntilMs) carry = emptyList()
             if (reserved.isNotEmpty() && nowMs >= reservedUntilMs) {
                 diag("rejoin_grace_over", reserved.keys.toString())
                 reserved.clear()
@@ -443,7 +449,7 @@ public class Room(
             hostMicros = nowMs * 1_000,
             rosterWith = { id, n, p ->
                 if (l.memberId == null && id == previous) {
-                    again = orphans.remove(id)?.second.orEmpty() + takeoverCarry
+                    again = (orphans.remove(id)?.second.orEmpty() + carry).distinctBy { it.first }
                     againSeqs = again.groupBy({ it.first.sender }, { relSeqOf(it.second)!! }).mapValues { it.value.toSet() }
                 }
                 val r = rosterIncluding(Member(id, p, false, n))
@@ -463,6 +469,7 @@ public class Room(
                 transport.send(l.id, out.reply)
                 if (!out.isRetry) {
                     if (offered != null) endMerge(keepLink = l.id) // it joins us, so we must not also join it
+                    if (carryUntilMs == Long.MAX_VALUE) carryUntilMs = nowMs + config.rejoinGraceMs
                     l.memberId = out.memberId
                     reserved.remove(out.memberId)
                     missing.remove(out.memberId)
@@ -634,8 +641,7 @@ public class Room(
         everKnown += oldHost
         val me = Member(memberId, platform, true, name)
         roster = Roster(listOf(me) + reserved.values, successorsOf(listOf(me) + reserved.values))
-        takeoverCarry = carry
-        carry = emptyList()
+        carryUntilMs = Long.MAX_VALUE
         startHost(nowMs)
     }
 
@@ -691,7 +697,6 @@ public class Room(
         reserved.clear()
         missing.clear()
         orphans.clear()
-        takeoverCarry = emptyList()
         hostLink = l.id
         joined(l, st, nowMs)
     }
@@ -742,6 +747,11 @@ public class Room(
     }
 
     // ---- shared ----
+
+    /** Adds our own data-reliable frames in [frames] to [carry]. */
+    private fun keepOwn(frames: List<Pair<RetransmitQueue.Key, ByteArray>>) {
+        carry = (carry + frames.filter { it.first.sender == memberId && relSeqOf(it.second) != null }).distinctBy { it.first }.sortedBy { it.first.seq }
+    }
 
     private fun deliver(l: LinkState, r: Receiver.Result.Fresh, nowMs: Long) {
         for (d in r.deliveries) when (d) {

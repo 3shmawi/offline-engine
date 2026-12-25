@@ -160,7 +160,7 @@ public class InOrderBuffer(
     private var expected = -1 // no baseline yet
     private var settleUntilMs = Long.MAX_VALUE
     private var reference = -1 // first relSeq seen while settling, to order the others around it
-    private var gapSinceMs = -1L // when the current hole (expected missing, later frames held) appeared
+    private var gapSinceMs = -1L // when the current hole (expected missing, later ones held or skipped) appeared
     private val held = HashMap<Int, ByteArray>()
     private val voids = ArrayList<SkipRange>() // relSeqs that will never arrive (REL_SKIP)
 
@@ -233,15 +233,14 @@ public class InOrderBuffer(
 
     /** Ends a settle time or skips a stale hole when due; returns what became deliverable. Call regularly. */
     public fun poll(nowMs: Long): List<ByteArray> {
-        if (held.isEmpty()) return emptyList()
         if (expected < 0) {
-            if (nowMs < settleUntilMs) return emptyList()
+            if (held.isEmpty() || nowMs < settleUntilMs) return emptyList()
             // Lowest relSeq held, comparing around the first one seen (handles wraparound).
             expected = held.keys.minBy { k -> ((k - reference + 0x8000) and 0xFFFF) }
             return drainRun(nowMs)
         }
         if (gapSinceMs >= 0 && nowMs - gapSinceMs >= gapSkipMs) {
-            expected = held.keys.minBy { k -> ((k - expected) and 0xFFFF) }
+            expected = (held.keys + voids.map { it.first }).minBy { k -> ((k - expected) and 0xFFFF) }
             skipped++
             gapSinceMs = -1
             return drainRun(nowMs)
@@ -251,6 +250,7 @@ public class InOrderBuffer(
 
     private fun drainRun(nowMs: Long): List<ByteArray> {
         val out = ArrayList<ByteArray>()
+        val before = expected
         for (i in 0 until 0x8000) { // bounded: wrong skip ranges could cover every relSeq
             val next = held.remove(expected)
             if (next != null) out += next else if (voids.none { ((expected - it.first) and 0xFFFF) < it.count }) break
@@ -258,8 +258,8 @@ public class InOrderBuffer(
         }
         voids.removeAll { ((expected - it.first) and 0xFFFF).let { d -> d >= it.count && d < 0x8000 } }
         gapSinceMs = when {
-            held.isEmpty() -> -1
-            gapSinceMs < 0 || out.isNotEmpty() -> nowMs
+            held.isEmpty() && voids.isEmpty() -> -1
+            gapSinceMs < 0 || expected != before -> nowMs
             else -> gapSinceMs
         }
         return out

@@ -5,7 +5,7 @@
 - **Changes in 0.3:** rejoin field in JOIN_REQ (§6), host succession procedure made concrete (§6.2).
 - **Changes in 0.4** (found by the 8-member loss simulation): replay window 1024 with too-old frames not ACKed, capped backoff with a 10 s give-up, rejoin of any free former id, carry-over of unACKed frames, `nextRelSeq` in roster entries, ordering baselines and gap skip (§5, §6, §6.2, §8).
 - **Changes in 0.5:** voice payload (§9, ADR 0005). Nothing else changed on the air.
-- **Changes in 0.6** (ADR 0006): two hosts of one room find each other and become one again (§6.3).
+- **Changes in 0.6** (ADR 0008): two hosts of one room find each other and become one again (§6.3).
   - On the air: the host offer in JOIN_REQ (bit 14), REL_SKIP (type 10), and HOST_HANDOVER (type 9) has a use now.
   - Rules: baselines are fixed per link (§5), which memberIds a host gives out (§6.2), and nobody gives up on a room any more: `roomLost` is gone.
 - **Scope:** the engine's on-air format between devices in a room, independent of transport.
@@ -110,7 +110,7 @@ They count each drop in diagnostics.
     - A member sends it after JOIN_ACK for its own messages that this host never got and that it won't send again: those between the baseline in its own entry and its counter, without the unACKed ones of §6.2.
     - The host passes on to its other members the numbers it was missing itself.
     - When a sender is new to a link, the host names the numbers after the baseline that it has dealt with already and won't send on this link.
-  - **Gap skip.** If the expected frame is missing while later ones are held, and stays missing for **11 s**, the receiver skips to the lowest held `relSeq` and counts the skip.
+  - **Gap skip.** If the expected frame is missing while later ones are held or named in a REL_SKIP, and stays missing for **11 s**, the receiver goes on with the lowest of those and counts the skip.
     - 11 s is longer than the 10 s retransmission give-up (§8), so a frame that can still arrive is never skipped. The 0.4 soak test caught an earlier 5 s value doing exactly that.
     - A hole that old means the frame is gone: the host holding it died, or its link was dropped. Without the skip, one lost frame would block that sender forever.
     - **Cost:** in that rare case, later messages from that sender wait up to 11 s.
@@ -175,6 +175,7 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
   - If an old link of the same member still holds the id, the host ignores the JOIN_REQ until that link has been silent for 1.5 PING intervals, then closes the old link and accepts. The JOIN_REQ is repeated anyway (§6.1). If the old link is still alive after `linkTimeout`, the JOIN_REQ gets a new id.
   - The host drops reservations nobody claimed after `rejoinGrace` and broadcasts a ROSTER.
   - A rejoined member keeps its sequence counter and `relSeq` counter. It **re-sends its unACKed reliable frames** (same bytes) on the new link, so its own messages have no gap. The host does the same for frames it still held for that member. A new host sends its own unACKed frames to every member that rejoins.
+  - **Last words before a dropout.** A phone that is alone keeps its own unACKed reliable frames, however long that lasts. They go to the host it joins, or to the members that rejoin it, until `rejoinGrace` after the first one.
 - **Nobody gives up.** A member that was busy with a join attempt when its slot came takes over right after. If it is alone, it is a host that is cut off (§6.3).
 - In-flight reliable frames that only the old host held are lost (§8). Apps see a `hostChanged` event.
 
@@ -234,7 +235,7 @@ Of any two hosts, at least one took over, so at least one of them searches.
   - Android allows an app 5 scan starts per 30 s and slows down a scan that runs longer than 10 minutes (AOSP defaults). 5 s of every 15 s stays below the first limit. A transport has to restart a longer search before the second one.
   - iOS scans in the background only for named service UUIDs, with the `bluetooth-central` background mode.
   - Not every Android phone can stay on its own hotspot and join another one. One that can't has to stop its hotspot first.
-  - Advertising, serving members and scanning at the same time is **UNVERIFIED** on every phone. ADR 0006 lists the documents and what to measure.
+  - Advertising, serving members and scanning at the same time is **UNVERIFIED** on every phone. ADR 0008 lists the documents and what to measure.
 
 Final choices follow the Stage 1 evidence (ADR to come).
 
