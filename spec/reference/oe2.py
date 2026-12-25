@@ -1,4 +1,4 @@
-"""Reference implementation of wire protocol v2 (docs/wire-protocol.md), draft 0.1.
+"""Reference implementation of wire protocol v2 (docs/wire-protocol.md), draft 0.6.
 
 Not for production. It defines the expected bytes: spec/vectors/*.json are generated
 from it, and every engine implementation must reproduce them.
@@ -27,7 +27,7 @@ CH_CONTROL, CH_DATA_RELIABLE, CH_DATA_UNRELIABLE, CH_VOICE, CH_SHARED_AUDIO = ra
 RELIABLE_CHANNELS = {CH_CONTROL, CH_DATA_RELIABLE}
 
 # Control types (section 6)
-JOIN_REQ, JOIN_ACK, JOIN_REJECT, ROSTER, LEAVE, PING, PONG, ACK, HOST_HANDOVER = range(1, 10)
+JOIN_REQ, JOIN_ACK, JOIN_REJECT, ROSTER, LEAVE, PING, PONG, ACK, HOST_HANDOVER, REL_SKIP = range(1, 11)
 
 
 def hkdf(room_key: bytes, room_id: bytes, info: bytes, length: int) -> bytes:
@@ -164,16 +164,25 @@ class Roster:
 
 
 CAP_REJOIN = 0x8000
+CAP_HOST = 0x4000
 
 
-def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0, previous_member_id: int | None = None) -> bytes:
+def join_req(nonce16: bytes, name: str, platform: int, capabilities: int = 0, previous_member_id: int | None = None,
+             host_members: int | None = None) -> bytes:
+    """With host_members it is a host offer (section 6.3), which needs previous_member_id."""
     assert len(nonce16) == 16
+    if capabilities & (CAP_REJOIN | CAP_HOST):
+        raise ValueError("the rejoin and host bits follow from the other arguments")
+    if host_members is not None and previous_member_id is None:
+        raise ValueError("a host offer needs previous_member_id")
+    out = b""
     if previous_member_id is not None:
         capabilities |= CAP_REJOIN
-    elif capabilities & CAP_REJOIN:
-        raise ValueError("rejoin bit set without previous_member_id")
-    out = bytes([JOIN_REQ]) + nonce16 + _str(name) + struct.pack(">BH", platform, capabilities)
-    return out + (struct.pack(">H", previous_member_id) if previous_member_id is not None else b"")
+        out += struct.pack(">H", previous_member_id)
+    if host_members is not None:
+        capabilities |= CAP_HOST
+        out += bytes([host_members])
+    return bytes([JOIN_REQ]) + nonce16 + _str(name) + struct.pack(">BH", platform, capabilities) + out
 
 
 def join_ack(nonce16: bytes, member_id: int, host_id: int, host_micros: int, roster: Roster) -> bytes:
@@ -202,6 +211,16 @@ def pong(ping_id: int, echoed_micros: int) -> bytes:
 
 def host_handover(new_host_id: int, roster_version: int) -> bytes:
     return bytes([HOST_HANDOVER]) + struct.pack(">HI", new_host_id, roster_version)
+
+
+SKIP_MAX_RANGES, SKIP_MAX_COUNT = 100, 0x4000
+
+
+def rel_skip(sender: int, ranges: list[tuple[int, int]]) -> bytes:
+    """ranges: (first relSeq, how many), modulo 2^16."""
+    if len(ranges) > SKIP_MAX_RANGES or any(not 1 <= n <= SKIP_MAX_COUNT for _, n in ranges):
+        raise ValueError("at most 100 ranges of 1 to 16384")
+    return struct.pack(">BHB", REL_SKIP, sender, len(ranges)) + b"".join(struct.pack(">HH", f, n) for f, n in ranges)
 
 
 def ack(entries: list[tuple[int, int]]) -> bytes:
@@ -297,6 +316,10 @@ def decode_control(b: bytes) -> dict | None:
         f = {"nonce": r.take(16).hex(), "name": r.str(), "platform": r.u8(), "capabilities": r.u16()}
         if f["capabilities"] & CAP_REJOIN:
             f["previousMemberId"] = r.u16()
+        if f["capabilities"] & CAP_HOST:
+            if "previousMemberId" not in f:
+                raise Malformed("host offer without a memberId")
+            f["hostMembers"] = r.u8()
     elif t == JOIN_ACK:
         f = {"nonce": r.take(16).hex(), "memberId": r.u16(), "hostId": r.u16(), "hostMicros": r.u64(), "roster": _roster(r)}
     elif t == JOIN_REJECT:
@@ -314,6 +337,13 @@ def decode_control(b: bytes) -> dict | None:
         f = {"entries": [{"sender": r.u16(), "seq": r.u32()} for _ in range(n)]}
     elif t == HOST_HANDOVER:
         f = {"newHostId": r.u16(), "rosterVersion": r.u32()}
+    elif t == REL_SKIP:
+        sender, n = r.u16(), r.u8()
+        if n > SKIP_MAX_RANGES:
+            raise Malformed("too many skip ranges")
+        f = {"sender": sender, "ranges": [{"first": r.u16(), "count": r.u16()} for _ in range(n)]}
+        if any(not 1 <= x["count"] <= SKIP_MAX_COUNT for x in f["ranges"]):
+            raise Malformed("bad skip range")
     else:
         return None
     return {"type": t, "fields": f}

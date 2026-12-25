@@ -53,6 +53,17 @@ def test_ack_limit():
         oe2.ack([(1, i) for i in range(33)])
 
 
+def test_rel_skip_limits():
+    for ranges in ([(1, 1)] * 101, [(1, 0)], [(1, 16385)]):
+        with pytest.raises(ValueError):
+            oe2.rel_skip(2, ranges)
+
+
+def test_a_host_offer_needs_a_member_id():
+    with pytest.raises(ValueError):
+        oe2.join_req(bytes(16), "x", 1, host_members=2)
+
+
 CONTROL = json.loads((VEC / "control.json").read_text())
 
 

@@ -84,6 +84,9 @@ control = [
     {"name": "join_req_rejoin", "type": oe2.JOIN_REQ,
      "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 2, "capabilities": 0x8001, "previousMemberId": 7},
      "hex": oe2.join_req(n16, "Rider 3", 2, 0x0001, previous_member_id=7).hex()},
+    {"name": "join_req_host_offer", "type": oe2.JOIN_REQ,
+     "fields": {"nonce": n16.hex(), "name": "Rider 3", "platform": 1, "capabilities": 0xC000, "previousMemberId": 3, "hostMembers": 4},
+     "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=3, host_members=4).hex()},
     {"name": "join_ack", "type": oe2.JOIN_ACK, "fields": {"nonce": n16.hex(), "memberId": 3, "hostId": 1, "hostMicros": 123456789, "roster": roster_fields},
      "hex": oe2.join_ack(n16, 3, 1, 123456789, roster).hex()},
     {"name": "join_reject", "type": oe2.JOIN_REJECT, "fields": {"nonce": n16.hex(), "reason": 1}, "hex": oe2.join_reject(n16, 1).hex()},
@@ -94,15 +97,23 @@ control = [
     {"name": "ack", "type": oe2.ACK, "fields": {"entries": [{"sender": 1, "seq": 13}, {"sender": 65535, "seq": 4294967295}]},
      "hex": oe2.ack([(1, 13), (0xFFFF, 0xFFFFFFFF)]).hex()},
     {"name": "host_handover", "type": oe2.HOST_HANDOVER, "fields": {"newHostId": 3, "rosterVersion": 7}, "hex": oe2.host_handover(3, 7).hex()},
+    {"name": "rel_skip", "type": oe2.REL_SKIP, "fields": {"sender": 4097, "ranges": [{"first": 12, "count": 1}, {"first": 65530, "count": 16384}]},
+     "hex": oe2.rel_skip(4097, [(12, 1), (65530, 16384)]).hex()},
 ]
 malformed = [
     {"name": "empty", "hex": ""},
     {"name": "join_req_truncated", "hex": oe2.join_req(n16, "Rider 3", 1)[:-1].hex()},
     {"name": "join_req_rejoin_missing_id", "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=7)[:-2].hex()},
+    {"name": "join_req_host_offer_missing_count", "hex": oe2.join_req(n16, "Rider 3", 1, previous_member_id=3, host_members=4)[:-1].hex()},
+    {"name": "join_req_host_offer_without_member_id", "hex": (oe2.join_req(n16, "Rider 3", 1)[:-2] + b"\x40\x00\x00\x03\x04").hex()},
     {"name": "string_length_past_end", "hex": (bytes([oe2.JOIN_REQ]) + n16 + bytes([200]) + b"ab").hex()},
     {"name": "ack_count_past_end", "hex": bytes([oe2.ACK, 3, 0, 1, 0, 0, 0, 1]).hex()},
     {"name": "ack_too_many_entries", "hex": (bytes([oe2.ACK, 33]) + bytes(6 * 33)).hex()},
     {"name": "roster_member_truncated", "hex": oe2.roster_msg(4, roster)[:12].hex()},
+    {"name": "rel_skip_truncated", "hex": oe2.rel_skip(2, [(5, 3)])[:-1].hex()},
+    {"name": "rel_skip_too_many_ranges", "hex": (bytes([oe2.REL_SKIP, 0, 2, 101]) + bytes([0, 1, 0, 1]) * 101).hex()},
+    {"name": "rel_skip_empty_range", "hex": bytes([oe2.REL_SKIP, 0, 2, 1, 0, 5, 0, 0]).hex()},
+    {"name": "rel_skip_range_too_long", "hex": bytes([oe2.REL_SKIP, 0, 2, 1, 0, 5, 0x40, 1]).hex()},
 ]
 write("control", {"messages": control, "malformed": malformed,
                   "unknownType": {"hex": "fe0102", "expect": "ignored, not an error"}})

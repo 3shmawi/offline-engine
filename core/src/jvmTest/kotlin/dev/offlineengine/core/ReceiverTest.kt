@@ -87,12 +87,33 @@ class ReceiverTest {
     }
 
     @Test
-    fun resetOrderingTakesANewBaseline() {
+    fun aNewHostGivesANewBaselineButNeverMovesUsBack() {
         val r = Receiver(codec)
-        r.start(data(1, 1, "a"))
-        r.receive("l", data(3, 3, "c"), 400) // held, waiting for 2 which will never come
-        r.resetOrdering()
-        assertEquals(listOf("d"), r.start(data(4, 4, "d"), 500))
+        r.baseline(3, 1, 0)
+        assertEquals(listOf("a"), r.receive("l", data(1, 1, "a"), 0).texts())
+        r.receive("l", data(3, 3, "c"), 10) // held, waiting for 2
+        assertEquals(emptyList(), r.baseline(3, 9, 20), "only the first baseline of a host counts")
+        r.newHost()
+        r.baseline(3, 1, 30) // this host never saw 1: we are ahead of it and stay there
+        assertEquals(2, r.nextExpected(3))
+        assertEquals(Receiver.Result.Duplicate, r.receive("m", data(1, 1, "a"), 40))
+        r.newHost()
+        r.baseline(3, 4, 50) // away while 2 was sent: skip to where the host is
+        assertEquals(listOf("d"), r.receive("m", data(4, 4, "d"), 60).texts())
+    }
+
+    @Test
+    fun skippedNumbersAreNotWaitedFor() {
+        val r = Receiver(codec)
+        r.baseline(3, 1, 0)
+        r.receive("l", data(4, 4, "d"), 0)
+        r.receive("l", data(6, 6, "f"), 0)
+        // 1..5 will not come again. 4 is already here, so only the rest was missing.
+        val (missing, out) = r.skip(3, listOf(SkipRange(1, 5)), 10)
+        assertEquals(listOf(SkipRange(1, 3), SkipRange(5, 1)), missing)
+        assertEquals(listOf("d", "f"), out.map { String((it as Receiver.Delivery.Data).bytes) })
+        assertEquals(7, r.nextExpected(3))
+        assertEquals(emptyList<SkipRange>() to emptyList(), r.skip(3, listOf(SkipRange(1, 5)), 20), "nothing left to skip")
     }
 
     @Test

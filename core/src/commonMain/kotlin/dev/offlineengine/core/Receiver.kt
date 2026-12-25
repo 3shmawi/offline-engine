@@ -103,10 +103,37 @@ public class Receiver(private val codec: FrameCodec) {
     /** ACK message due on [linkId], if any (call regularly, e.g. every 10 ms). */
     public fun pollAck(linkId: String, nowMs: Long): Control.Ack? = acks[linkId]?.poll(nowMs)
 
-    /** Forget all channel-1 ordering state (before applying the baselines of a JOIN_ACK, §5). */
-    public fun resetOrdering() {
-        ordered.clear()
+    private val based = HashSet<Int>() // senders whose baseline from the current host has been applied
+
+    /** A new host: the next baseline it gives for each sender counts (§5). */
+    public fun newHost() {
+        based.clear()
     }
+
+    /**
+     * Applies the host's baseline for [sender] (§5): the first relSeq that this host will pass on.
+     * Only the first one per host counts. If this device is already a little ahead (it got frames
+     * from another host that this host never saw), it keeps its own place.
+     */
+    public fun baseline(sender: Int, relSeq: Int, nowMs: Long): List<Delivery> {
+        if (!based.add(sender)) return emptyList()
+        val own = ordered[sender]?.nextExpected
+        if (own != null && ((own - relSeq) and 0xFFFF) in 1..MAX_AHEAD) return emptyList()
+        return setBaseline(sender, relSeq, nowMs)
+    }
+
+    /**
+     * [ranges] of [sender] will never arrive (REL_SKIP, §5). Returns the ranges that were still
+     * missing here (a host passes those on), and the data that became deliverable.
+     */
+    public fun skip(sender: Int, ranges: List<SkipRange>, nowMs: Long): Pair<List<SkipRange>, List<Delivery>> {
+        val buf = ordered.getOrPut(sender) { InOrderBuffer() }
+        val results = ranges.map { buf.skip(it, nowMs) }
+        return results.flatMap { it.first } to results.flatMap { it.second }.map { reliableDelivery(sender, it) }
+    }
+
+    /** relSeqs from [sender] after the next expected one that are held here or known never to arrive. */
+    public fun settledAhead(sender: Int): Set<Int> = ordered[sender]?.settledAhead() ?: emptySet()
 
     /**
      * Sets the expected relSeq for [sender] (§5 baselines). With [onlyIfUnknown], an existing
@@ -127,6 +154,11 @@ public class Receiver(private val codec: FrameCodec) {
     /** Forget per-link state when a link closes. Replay windows are per sender and survive. */
     public fun forgetLink(linkId: String) {
         acks.remove(linkId)
+    }
+
+    private companion object {
+        /** More than one link can have outstanding (§8: 64 in flight + 1024 queued). */
+        const val MAX_AHEAD = 2_048
     }
 
     private fun batcher(linkId: String) = acks.getOrPut(linkId) { AckBatcher() }

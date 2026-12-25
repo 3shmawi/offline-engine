@@ -55,3 +55,13 @@ Checked 2026-11-28 unless noted otherwise. Allowed licences: MIT, BSD, Apache-2.
 | `NEHotspotConfigurationManager.apply` | iOS Wi-Fi member | prompt behaviour; staying associated while locked with no internet |
 | `AVAudioSession` `.playAndRecord` / `.voiceChat` / `.allowBluetoothHFP` | iOS audio load | the iOS 26 SDK renamed `.allowBluetooth` to `.allowBluetoothHFP` (same option, available back to iOS 8) |
 | `AudioManager.setCommunicationDevice` | Android audio load | API 31+; API 29–30 falls back to `startBluetoothSco` |
+
+### Hosting and searching at the same time (checked 2026-12-25, ADR 0006)
+
+| API | Where | Result |
+|---|---|---|
+| `CBPeripheralManager.startAdvertising(_:)` | iOS host | local name and service UUIDs only, no service data; in the background only iOS devices that scan for the UUID can find it |
+| `CBCentralManager.scanForPeripherals(withServices:options:)` | iOS member and host | in the background only for named service UUIDs, with the `bluetooth-central` mode |
+| `BluetoothLeScanner`, `ScanSettings` | Android member and host | AOSP main branch: 5 starts per 30 s, slowed down after 10 min; low-power mode enforced in the background |
+| `BluetoothAdapter.isMultipleAdvertisementSupported` | Android host | API 21; says nothing about scanning at the same time. UNVERIFIED |
+| `WifiManager.isStaApConcurrencySupported` | Android hotspot host | API 30; whether it can join another network while its hotspot runs |
