@@ -52,7 +52,7 @@ def calls_ar(out, S):
 
 def report(out):
     import ride
-    L, S = load(out); ar = calls_ar(out, S); S = [r for r in S if not r['cond'].startswith('call/')]; o = ar + ['# Ride simulator report', '', '**Simulation, not device evidence.** It tells you which field tests are still needed and what they have to show.', '']
+    L, S = load(out); ar = calls_ar(out, S); S = [r for r in S if not r['cond'].startswith('call/')]; o = ar + ['# Ride simulator report', '', '**Simulation, not device evidence.** It tells you which field tests are still needed and what they have to show. Everything below uses the settings of the original plan (`START` in `net.py`), without backup copies or waiting for late audio. The calls above use the tuned ones.', '']
     pick = lambda n, **k: [r for r in L if r['name'] == n and all(r.get(a) == str(b) for a, b in k.items())]
     spk = lambda q: 'keeps growing' if float(q['rtt_p95']) > 2000 else f"{float(q['rtt_p50']):.0f} / {float(q['rtt_p95']):.0f} ms"
     ok = lambda r: 'pass' if r['pass'] == 'True' else 'FAIL'

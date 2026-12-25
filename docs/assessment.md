@@ -24,11 +24,11 @@ We have run **no** device experiments. Every performance number below is a targe
 
 The idea is technically possible, but it is harder and narrower than the brief assumes. The commercial case for an intercom app is modest, and the case for a standalone SDK is weak today.
 
-The project is worth a **bounded experiment** because nobody I found offers what we would build:
+The project is worth a **bounded experiment** because nobody I found offers a clear, reliable and reusable version of this (corrected 2026-12-24: Murmur already offers the feature itself):
 
 > Real-time group voice between **mixed Android and iPhone** devices, with **no internet and no extra hardware**, that keeps working with the **screen locked** and a **Bluetooth headset** connected.
 
-- **Murmur** shows the iOS half is possible: BLE mesh voice for up to 16 people, with hands-free kit support [CLAIM]. It is **iOS-only** and has a tiny user base (3.8★ from 16 ratings).
+- **Murmur** offers BLE mesh voice for up to 16 people, with hands-free kit support [CLAIM]. **Corrected 2026-12-24:** it is not iOS-only. It is on [Android too](https://play.google.com/store/apps/details?id=uk.co.hippocamp.murmur), and the owner used it between an iPhone and an Android phone. The voice was noisy and hard to understand on that ride. So the feature exists already; our advantage has to be clear, reliable voice and a reusable engine.
 - **Ditto, Bridgefy and bitchat** show cross-platform offline *data* works over BLE. None of them do real-time voice.
 
 That gap is real. It also exists for a reason: the platforms make it hard.
@@ -66,7 +66,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 |---|---|---|
 | Group voice for riders, long range | Cardo DMC / Sena Mesh hardware: about $350–500 per rider, up to 15 riders, km-scale range | Costs money and needs hardware on every helmet |
 | Group voice with cellular coverage | Zello, Sena RideConnected, Cardo app, WhatsApp/Discord, Uniq Intercom (WebRTC) | Needs internet |
-| Offline voice on **iOS only** | Murmur (BLE mesh, 16 people) | No Android |
+| Offline voice, iPhone and Android | Murmur (BLE mesh, 16 people); corrected 2026-12-24 | Noisy and hard to understand on the owner's one ride; no SDK found |
 | Offline voice, unclear platforms | EmCon, AirTalkie, Walkie Talkie Offline, DirectTalk, bitTalk | Mostly single-platform or unproven. EmCon claims split-and-rejoin |
 | Offline cross-platform **data/messaging** | bitchat (public domain, BLE mesh, iOS↔Android protocol-compatible), Bridgefy SDK (commercial), Ditto SDK (enterprise sync) | No real-time audio |
 | Same-platform P2P data | Nearby Connections (Android), Network framework / Multipeer (Apple) | Not cross-platform offline |
@@ -75,7 +75,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 
 ### What could set us apart (realistically)
 
-1. **Mixed Android/iPhone offline voice with no hardware.** This is the one true gap.
+1. **Clear, reliable mixed Android/iPhone offline voice with no hardware.** Corrected 2026-12-24: Murmur already connects both platforms, so the gap is quality, reliability and reuse, not the feature.
 2. **Connectivity-agnostic voice.** This challenges one of your assumptions. A cyclist does not care whether audio goes over BLE, Wi-Fi or LTE; they care that it doesn't drop. Most group rides happen *with* some coverage. An intercom that uses **local radio when riders are close and a cellular relay when they spread out** beats both Murmur (offline only) and Zello (online only). The **engine** should stay offline-first. The **product** should not refuse internet when it is available. I recommend keeping cellular fallback out of the MVP but designing the transport interface so it can be added.
 3. **Works with the headsets cyclists already wear** (Shokz bone conduction, AirPods), compared against $400 helmet units.
 
@@ -95,7 +95,7 @@ That gap is real. It also exists for a reason: the platforms make it hard.
 
 | Product | Platforms | iOS↔Android | Internet | Group size | Audio | Background | BT headset | Mesh | Status / licence | Evidence |
 |---|---|---|---|---|---|---|---|---|---|---|
-| [Murmur](https://apps.apple.com/app/id1468540385) | iOS 13+ | No (no Android build found) | No | 16 | Yes, BLE | Implied | Yes (hands-free kits) | Yes (BLE) | Commercial. Live, low traction | [CLAIM] store listing |
+| [Murmur](https://apps.apple.com/app/id1468540385) | iOS 13+, [Android](https://play.google.com/store/apps/details?id=uk.co.hippocamp.murmur) | Yes: used by the owner (corrected 2026-12-24) | No | 16 | Yes, BLE | Implied | Yes (hands-free kits) | Yes (BLE) | Commercial. Live, low traction | [CLAIM] store listing |
 | [EmCon](https://www.producthunt.com/p/emcon) | Unclear | Unknown | Claims offline | Groups | PTT + voice detection | Unknown | Unknown | Split/rejoin claimed | Commercial, new | [CLAIM] |
 | [AirTalkie / Walkie Talkie Offline](https://apps.apple.com/us/app/-/id6755522390) | iOS (others unclear) | Unknown | No | Unknown | PTT | Unknown | Unknown | No | Commercial | [CLAIM] |
 | [bitTalk – Mesh Voice & Chat](https://apps.apple.com/us/app/-/id6749445251) | iOS | Unknown | No | Unknown | Yes | Unknown | Unknown | Claimed | Commercial, new | [CLAIM] |
@@ -303,7 +303,7 @@ Discovery, connection management and data transport merge into **Transport adapt
 ```
 Speaker phone                     Host phone                      Listener phones
 mic → AEC/NS → VAD/PTT gate       receives N voice streams        jitter buffer per speaker
-→ Opus 20 ms @ 12–16 kbps  ──►    forwards each active stream ──► Opus decode / PLC
+→ Opus 20 ms @ 16–24 kbps  ──►    forwards each active stream ──► Opus decode / PLC
 → encrypt → 'voice' channel       (no decode, no re-encode)        → mix → HFP / speaker
 (unreliable datagram)             host also speaks & listens
 ```
@@ -355,7 +355,7 @@ mic → AEC/NS → VAD/PTT gate       receives N voice streams        jitter buf
 | Background | Foreground service type `microphone` + `connectedDevice`, started while visible (Android 14+ rule) | `UIBackgroundModes`: `audio`, `bluetooth-central`, `bluetooth-peripheral`. Start the session in the foreground and keep it running |
 | Codec | libopus (C via NDK) | libopus (C, XCFramework) |
 | PTT trigger | On-screen button, headset media key (test which keys arrive while HFP is active), optional BLE handlebar remote later | On-screen, `MPRemoteCommandCenter` (verify behaviour under HFP), lock-screen controls |
-| Simultaneous speakers | Client-side mix of up to 3 streams, per-speaker jitter buffer (60–120 ms adaptive), Opus in-band FEC + PLC | Same |
+| Simultaneous speakers | Client-side mix, per-speaker adaptive jitter buffer, Opus PLC. On Wi-Fi each packet repeats the 3 frames before it. No in-band FEC (corrected 2026-12-24, ADR 0005) | Same |
 
 - **Flutter audio packages** (`record`, `flutter_sound`, `just_audio`) were rejected for the data plane: no low-latency bidirectional voice processing, and they bring background-lifecycle problems. `audio_session` is fine for app-level configuration only.
 - **WebRTC** was rejected for the MVP: it cannot run over BLE, and it needs signaling and ICE even on a LAN. Reconsider it only if the hotspot transport wins **and** platform voice processing proves inadequate. WebRTC's NetEq jitter buffer is its main advantage.
@@ -435,7 +435,7 @@ await room.leave();
 | Cross-platform transport (B) | **Android `LocalOnlyHotspot` + iOS `NEHotspotConfiguration` + UDP** | High bandwidth, low latency, plain sockets, good range | Shared external router (not available on a ride) | Android-only host; iOS system join prompt; max client count per device; iPhone may deprioritise no-internet Wi-Fi | iOS keeps association when locked; 7-client limit; reconnection; battery |
 | Future transport | Wi-Fi Aware (both platforms) | Standard, high bandwidth, symmetric | — | Interop reported broken; iPhone 12+; pairing UI | Re-test each iOS release |
 | Same-platform groups | Apple Network framework P2P; Nearby Connections (optional) | Best-in-class on their own platform | Multipeer (deprecated) | AWDL range ~35 m | Only after mixed groups work |
-| Codec | **libopus** 1.5.x, 16 kHz wideband, 12–16 kbps, 20 ms (try 40 ms), in-band FEC on | Industry standard; PLC/FEC; BSD licence | AAC-ELD (no FEC, licensing), Codec2 (quality), LC3 (no mobile encoder API) | CPU on host if MCU used | Intelligibility with wind noise |
+| Codec | **libopus** 1.6.1, 16 kHz wideband, 20 ms, 24 kbps on Wi-Fi and 16 kbps on BLE, in-band FEC off (corrected 2026-12-24: at 12–16 kbps libopus never uses it, ADR 0005) | Industry standard; PLC; BSD licence | AAC-ELD (no FEC, licensing), Codec2 (quality), LC3 (no mobile encoder API) | CPU on host if MCU used | Intelligibility with wind noise |
 | Voice processing | Platform: iOS voiceProcessing I/O; Android `VOICE_COMMUNICATION` + AEC/NS | Hardware-tuned, free, low latency | WebRTC APM standalone (heavier; keep as fallback); RNNoise (later, for wind) | Quality varies by Android OEM | AEC with open-mic speakerphone; wind |
 | Audio I/O | **Oboe** (Android), **AVAudioEngine** (iOS) | Lowest latency, native background support | Flutter audio plugins; WebRTC ADM | — | Mouth-to-ear latency |
 | Jitter buffer / mixer | Small custom adaptive buffer per speaker + simple summing mixer with limiter | Small and testable; tuned to our packet pattern | WebRTC NetEq (heavy to extract) | Must be well tested | Behaviour at 5–10 % loss |

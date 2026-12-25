@@ -67,5 +67,23 @@ def test_malformed_control_raises(m):
         oe2.decode_control(bytes.fromhex(m["hex"]))
 
 
+VOICE = json.loads((VEC / "voice.json").read_text())
+
+
+@pytest.mark.parametrize("m", VOICE["valid"], ids=lambda m: m["name"])
+def test_voice_vectors(m):
+    b = bytes.fromhex(m["hex"])
+    assert oe2.decode_voice(b) == {"stream": m["stream"], "frames": m["frames"]} and len(b) <= oe2.VOICE_MAX_BYTES
+    assert oe2.voice(m["stream"], m["frames"][0]["seq"], [bytes.fromhex(f["opus"]) for f in m["frames"]]) == b
+
+
+def test_bad_voice_payloads():
+    for m in VOICE["malformed"]:
+        with pytest.raises(oe2.Malformed):
+            oe2.decode_voice(bytes.fromhex(m["hex"]))
+    for m in VOICE["ignored"]:
+        assert oe2.decode_voice(bytes.fromhex(m["hex"])) is None
+
+
 def test_unknown_control_type_is_ignored():
     assert oe2.decode_control(bytes.fromhex(CONTROL["unknownType"]["hex"])) is None

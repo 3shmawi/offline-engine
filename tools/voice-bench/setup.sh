@@ -28,9 +28,9 @@ git -C dl/dpdfnet checkout -q 9bd9844a227bb6aa57e55588d8d0e961fcff1c46
 dpdf=https://huggingface.co/Ceva-IP/DPDFNet/resolve/dd6818d00f50c836fed43a6243ebe49116de5964/onnx
 get 4f0ee28935b4a32abecc717d745416976565834d839601acf43031094b4dc94c dl/dpdfnet/dpdfnet2.onnx $dpdf/dpdfnet2.onnx
 get 899d4f23f3ff86edbffa8c537e4bcbdc49da1b4e84e0ef390611e0604a3b26cb dl/dpdfnet/dpdfnet8.onnx $dpdf/dpdfnet8.onnx
-if [ ! -x dl/opus-1.6.1/opus_demo ]; then
+if [ ! -x dl/opus-1.6.1/opus_demo ] || ! grep -q -- --with-pic dl/opus-1.6.1/config.log; then      # engine.py needs position-independent code
   tar -C dl -xzf dl/opus.tar.gz
-  (cd dl/opus-1.6.1 && ./configure -q --enable-deep-plc --enable-dred --enable-osce --disable-shared --disable-doc && make -s -j"$(nproc)") > dl/opus-build.log 2>&1 || { tail -30 dl/opus-build.log; exit 1; }
+  (cd dl/opus-1.6.1 && ./configure -q --with-pic --enable-deep-plc --enable-dred --enable-osce --disable-shared --disable-doc && make -s -j"$(nproc)") > dl/opus-build.log 2>&1 || { tail -30 dl/opus-build.log; exit 1; }
 fi
 if [ ! -x venv/bin/python ]; then python3 -m venv venv; fi
 venv/bin/pip install -q -r "$here/requirements.txt"

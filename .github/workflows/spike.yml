@@ -152,6 +152,29 @@ jobs:
           tail -n 5 build.log
           exit $status
 
+  voice:
+    name: Voice library (C, sanitizers + vectors)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Downloads libopus 1.6.1 (checksum in voice/CMakeLists.txt) and runs the same tests under both checkers.
+      - name: Tests with AddressSanitizer and UndefinedBehaviorSanitizer
+        run: |
+          cmake -S voice -B build/asan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOV_SANITIZE=address,undefined
+          cmake --build build/asan -j4
+          UBSAN_OPTIONS=halt_on_error=1 ctest --test-dir build/asan --output-on-failure --timeout 300
+      - name: Tests with ThreadSanitizer
+        run: |
+          cmake -S voice -B build/tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo -DOV_SANITIZE=thread
+          cmake --build build/tsan -j4
+          ctest --test-dir build/tsan --output-on-failure --timeout 300
+      - name: Packets match spec/vectors
+        run: |
+          python3 -m pip install --quiet pytest==8.4.2
+          python3 -m pytest -q voice/tests
+
   harness:
     name: Harness and protocol reference tests
     runs-on: ubuntu-latest

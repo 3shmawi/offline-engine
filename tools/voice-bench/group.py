@@ -11,8 +11,8 @@ from tune import cost, W
 MIX = {'all Android': ('a', 'aa'), 'all iPhone': ('i', 'ii'), 'mixed, Android host': ('a', 'ai'), 'mixed, iPhone host': ('i', 'ai')}   # host, members
 WRITES = {'a': 68, 'i': None}      # Bluetooth writes/s for the whole host. iPhone: never measured, so no limit is an upper bound
 CASES = [(l, m, n, t, d) for l in ('wifi', 'ble') for m in MIX for n in (3, 5, 8) for t in (1, 2) for d in (10, 30) if l == 'ble' or MIX[m][0] == 'a']
-B = net.BEST['wifi']; TRY = {'wifi': [dict(F=B['F'], buf=(B['lo'], B['start'], B['hi'], B['pct']), red=B['red'])],      # one Wi-Fi setting for every group size
-       'ble': [dict(F=F, buf=(lo, max(lo, 60), hi, 97), cap=c, phy=y) for F in (20, 40, 60) for lo, hi in ((60, 80), (40, 110), (60, 140), (60, 200)) for c in (100, 150, 250) for y in ('2M', '1M')]}
+B = net.best('wifi'); TRY = {'wifi': [dict(F=B['F'], buf=(B['lo'], B['start'], B['hi'], B['pct']), copies=B['copies'], wait=B['wait'])],      # one Wi-Fi setting for every group size
+       'ble': [dict(F=F, buf=(lo, max(lo, 60), hi, 97), cap=c, phy=y, wait=net.best('ble')['wait']) for F in (20, 40, 60) for lo, hi in ((60, 80), (40, 110), (60, 140), (60, 200)) for c in (100, 150, 250) for y in ('2M', '1M')]}
 def allowed(c, S): return S.get('phy') != '1M' or MIX[c[1]][1] == 'aa' or MIX[c[1]][0] == 'a'      # an app cannot choose the PHY between two iPhones
 def one(j):
     (link, mix, n, talkers, d), S, seed = j; host, mem = MIX[mix]; R = []

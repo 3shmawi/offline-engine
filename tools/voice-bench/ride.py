@@ -10,7 +10,7 @@
 import csv, json, os, sys, glob, collections, numpy as np
 from multiprocessing import get_context
 Pool = get_context('fork').Pool      # Python 3.14 no longer forks by default
-import net
+import engine, net
 
 # ---- What the ride is made of. Sources and dates: README.md, "Ride simulator". (*) = assumption, no source found
 WIND_20 = 90.0        # dB(A) at an ear-level mic at 20 km/h (84-95 measured)
@@ -84,7 +84,7 @@ def scene(i):
     rng = np.random.default_rng(500 + i); s = rd(U[i][0]); s = s / active_rms(s) * .05; o = rng.integers(0, len(src) - len(s)); w = src[o:o + len(s)] - src[o:o + len(s)].mean()
     vs = 20 * np.log10(active_rms(aweight(s))); vw = 20 * np.log10(np.sqrt((aweight(w) ** 2).mean())); return s, w * 10 ** ((vs - vw) / 20), rng
 def chain(i):
-    from lib import msbc, drop, hpf, gtcrn, opus, align, FS
+    from lib import msbc, drop, hpf, gtcrn, align, FS
     import soundfile as sf
     s, w, rng = scene(i)
     T = {l: [net.path(l, sec=60, seed=900 + i, budget=WIFI_BUDGET if l == 'wifi' else 0)] for l in ('wifi', 'ble')}; res = []
@@ -92,8 +92,7 @@ def chain(i):
         x = s if not k else s + w * 10 ** (-snr(k, sh) / 20); x = x * min(1, .9 / np.abs(x).max())
         x = msbc(x); x = drop(x, q / 100, np.random.default_rng(i), plc=True) if q else x
         if dn: x = gtcrn(x)
-        t = T[l][0]; a = rng.integers(0, len(t['trace']) - 600) if l == 'wifi' else rng.integers(0, len(t['trace']) - 300)
-        y = opus(hpf(x, 150), 24000 if l == 'wifi' else 16000, t['frame'], t['trace'][a:a + 600], dec=5); y = msbc(y); y, _ = align(y, s)
+        t = T[l][0]; y = align(msbc(talk(t['settings'], hpf(x, 150), t['made'], t['arrived'], rng)), s)[0]
         f = f'{OUT}/wav/{i:02d}_{n.replace(" ", "_").replace("/", "").replace("%", "").replace(",", "")}.wav'; sf.write(f, y / max(1, np.abs(y).max() / .95), FS); res.append(dict(i=i, lang='ar' if i < 12 else 'en', cond=n, snr=round(float(snr(k, sh)), 1) if k else None, file=f))
     return res
 # ---------------------------------------------------------------- calls: both sides talk, both sides are judged
@@ -114,12 +113,17 @@ KINDS = {('wifi', 'ai'): 'Android مع Android أو iPhone، على Wi-Fi', ('bl
 RUNS = [(v, l, p, c) for v in ('after', 'before') for l, p in KINDS for c in CALLS if v == 'after' or p == 'ai']      # before = the plan, after = the tuned settings
 RUNS += [('denoised', 'wifi', 'ai', c) for c in ('bare', 'cover30')]                                              # after + the free wind cleaner
 HEAR = [*range(0, 6), *range(12, 18)]          # both sides hear the same 6 Arabic and 6 English sentences, so only the link and the mic differ
+def radio(l, pr, c, S, seed):
+    _, _, _, m, b, busy, _ = CALLS[c]; return net.arrivals(l, pr, seed=seed, F=S['F'], cap=S['cap'], phy=S['phy'], extra=S['copies'], d=m, body=b, busy=busy, budget=WIFI_BUDGET if l == 'wifi' else 0)
+def talk(S, x, made, arrived, rng):
+    """x through the engine's voice code on a random piece of a simulated link, one second into the talk."""
+    x = np.r_[np.zeros(16000), x, np.zeros(3200)]; F = 20 * S.pack; n = len(x) // (16 * F) + 2; o = rng.integers(0, len(made) - n); m, a = made[o:o + n], arrived[o:o + n]; ok = np.isfinite(a)
+    return engine.talk(S, x, m, a, F + (np.median((a - m)[ok]) if ok.any() else 0) + S.start)[0][16000:-3200]
 def call_net(j):
-    v, l, pr, c = j; _, k, sh, m, b, busy, q = CALLS[c]; S = net.START[l] if v == 'before' else net.best(l, pr)
-    R = [net.call(l, S, phones=pr, seed=s, d=m, body=b, busy=busy, budget=WIFI_BUDGET if l == 'wifi' else 0) for s in range(200, 204)]
-    return dict(version=v, link=l, phones=pr, call=c, sides=[{x: float(np.mean([r[n][x] for r in R])) for x in ('loss', 'p50', 'p95', 'gaps', 'drops')} for n in (0, 1)], traces=[[r[n]['trace'] for r in R] for n in (0, 1)], frame=S['F'])
+    v, l, pr, c = j; S = net.START[l] if v == 'before' else net.best(l, pr); R = [net.judge(radio(l, pr, c, S, s), S, l) for s in range(200, 204)]
+    return dict(version=v, link=l, phones=pr, call=c, sides=[{x: float(np.mean([r[n][x] for r in R])) for x in ('loss', 'p50', 'p95', 'gaps', 'drops', 'stretch')} for n in (0, 1)], S=S)
 def call_audio(j):
-    from lib import msbc, drop, hpf, opus, align, FS
+    from lib import msbc, drop, align, FS
     import soundfile as sf
     i, N = j; s, w, _ = scene(i); out = []; f = f'{OUT}/wav/call_{i:02d}_clean.wav'; sf.write(f, s / np.abs(s).max() * .95, FS); out.append(dict(i=i, lang='ar' if i < 12 else 'en', cond='call/clean', snr=None, file=f)); mic = {}; done = {}
     for r in N:
@@ -129,10 +133,9 @@ def call_audio(j):
             if q: x = drop(x, q / 100, np.random.default_rng(i), plc=True)
             mic[key] = CLEAN[r['version']](x)
         for n in (0, 1):                       # what each side hears
-            tr = r['traces'][n][i % 4]; a = np.random.default_rng(i).integers(0, len(tr) - 1200); br = 24000 if r['link'] == 'wifi' else 16000; m = len(mic[key]) // (16 * r['frame']) + 1
-            c = f"call/{r['version']}/{r['link']}/{r['phones']}/{r['call']}/{n}"; same = (key, br, r['frame'], tuple(tr[a:a + m]))
-            if same not in done:               # the same audio with the same losses is the same call: make and score it once
-                y = msbc(opus(mic[key], br, r['frame'], tr[a:a + 1200], dec=5))
+            c = f"call/{r['version']}/{r['link']}/{r['phones']}/{r['call']}/{n}"; a = radio(r['link'], r['phones'], r['call'], r['S'], 200 + i % 4)[0][n]; same = (key, r['link'], tuple(r['S'].values()), hash(a[1].tobytes()))
+            if same not in done:               # the same audio over the same link is the same call: make and score it once
+                y = msbc(talk(net.settings(r['link'], r['S']), mic[key], *a, np.random.default_rng(i)))
                 if q: y = drop(y, q / 100, np.random.default_rng(i + 99), plc=True)
                 y = align(y, s)[0]; done[same] = f"{OUT}/wav/{c.replace('/', '_')}_{i:02d}.wav"; sf.write(done[same], y / max(1, np.abs(y).max() / .95), FS)
             out.append(dict(i=i, lang='ar' if i < 12 else 'en', cond=c, snr=None, file=done[same]))
@@ -147,7 +150,7 @@ def calls(out):
     global OUT; OUT = out; os.makedirs(out + '/wav', exist_ok=True)
     with Pool() as p: N = p.map(call_net, RUNS, chunksize=1)
     with Pool() as p: A = [r for a in p.imap_unordered(call_audio, [(i, N) for i in HEAR]) for r in a]
-    json.dump([{k: v for k, v in r.items() if k not in ('traces', 'frame')} for r in N], open(out + '/calls.json', 'w')); json.dump(A, open(out + '/calls-voice.json', 'w')); print(len(A), 'call clips,', len({r['file'] for r in A}), 'different')
+    json.dump([{k: v for k, v in r.items() if k != 'S'} for r in N], open(out + '/calls.json', 'w')); json.dump(A, open(out + '/calls-voice.json', 'w')); print(len(A), 'call clips,', len({r['file'] for r in A}), 'different')
 
 def voice(out):
     global OUT; OUT = out; os.makedirs(out + '/wav', exist_ok=True)

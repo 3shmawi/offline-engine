@@ -112,4 +112,28 @@ seqs = [1, 2, 3, 3, 10, 5, 4, 4, 1100, 76, 75, 77, 1101, 5000, 3977, 3976, 3976,
 w = oe2.ReplayWindow()
 write("replay_window", {"size": oe2.ReplayWindow.SIZE,
                         "steps": [{"seq": s, "result": w.check_and_update(s)} for s in seqs]})
+# Voice payloads (section 9). The bytes stand in for Opus frames: 60 = 24 kbps, 40 = 16 kbps.
+def opus(i: int, n: int) -> bytes:
+    return bytes((i * 31 + k) & 0xFF for k in range(n))
+
+
+voice = [
+    ("one_frame", 1, 7, [opus(7, 40)]),
+    ("three_copies", 5, 1000, [opus(i, 60) for i in (1000, 999, 998, 997)]),
+    ("copies_across_the_wrap", 15, 1, [opus(i, 60) for i in (1, 0, 65535, 65534)]),
+    ("two_new_frames", 0, 501, [opus(501, 40), opus(500, 40)]),
+    ("end_of_talk", 5, 1002, [b"", b"", opus(1000, 60), opus(999, 60)]),
+    ("oldest_left_out_at_the_size_limit", 2, 90, [opus(i, 200) for i in (90, 89, 88, 87)]),
+]
+write("voice", {
+    "valid": [{"name": n, "hex": (p := oe2.voice(st, q, f)).hex(), **oe2.decode_voice(p)} for n, st, q, f in voice],
+    "malformed": [
+        {"name": "empty", "hex": ""},
+        {"name": "no_frame", "hex": "000001"},
+        {"name": "frame_longer_than_the_payload", "hex": "0000010509"},
+        {"name": "nine_frames", "hex": "000001" + "00" * 9},
+        {"name": "over_480_bytes", "hex": (bytes([0, 0, 1]) + (bytes([255]) + bytes(255)) * 2).hex()},
+    ],
+    "ignored": [{"name": "later_format", "hex": "1000010109"}],
+})
 print("wrote", sorted(p.name for p in OUT.glob("*.json")))
