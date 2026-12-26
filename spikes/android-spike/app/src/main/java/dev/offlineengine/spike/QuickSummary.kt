@@ -1,7 +1,5 @@
 package dev.offlineengine.spike
 
-import kotlin.math.ceil
-
 /**
  * Accumulates one-second snapshots into a quick-test verdict shown on screen.
  * Same rules as SpikeCore's QuickSummary on iOS. Desk targets (docs/testing.md, Step 1):
@@ -24,7 +22,7 @@ class QuickSummary(private val judgeConnectTime: Boolean = true) {
     private var tailS = 0
     private var tailLossWeighted = 0.0
     private var tailLossWeight = 0L
-    private val rttHistogram = IntArray(MAX_RTT_MS + 1) // 1 ms buckets, rounded up
+    private val rtts = RttHistogram()
 
     @Synchronized
     fun add(snap: Snapshot, peers: Int) {
@@ -42,7 +40,7 @@ class QuickSummary(private val judgeConnectTime: Boolean = true) {
             keepTail() // data came back, so that silence was a real gap
             snap.echoLossPct?.let { lossWeighted += it * snap.sent; lossWeight += snap.sent }
         }
-        for (rtt in snap.rttsMs) rttHistogram[ceil(rtt).toInt().coerceIn(0, MAX_RTT_MS)]++
+        rtts.add(snap.rttsMs)
     }
 
     private fun keepTail() {
@@ -51,14 +49,6 @@ class QuickSummary(private val judgeConnectTime: Boolean = true) {
         tailS = 0
         tailLossWeighted = 0.0
         tailLossWeight = 0
-    }
-
-    private fun rttP95(): Int? {
-        val total = rttHistogram.sumOf { it.toLong() }
-        if (total == 0L) return null
-        val rank = ceil(0.95 * total).toLong()
-        var seen = 0L
-        return rttHistogram.indices.first { seen += rttHistogram[it]; seen >= rank }
     }
 
     data class Result(val pass: Boolean, val lines: List<String>) {
@@ -71,7 +61,7 @@ class QuickSummary(private val judgeConnectTime: Boolean = true) {
         if (tailS > MAX_TAIL_S) keepTail()
         val first = firstConnectS
         val loss = if (lossWeight > 0) lossWeighted / lossWeight else null
-        val p95 = rttP95()
+        val p95 = rtts.p95()
         val afterConnect = if (first == null) 0 else seconds - first + 1
         val connectedPct = if (afterConnect > 0) 100.0 * connectedSeconds / afterConnect else 0.0
         if (first == null) {
@@ -100,7 +90,6 @@ class QuickSummary(private val judgeConnectTime: Boolean = true) {
         const val CONNECTED_TARGET_PCT = 95.0
         const val LOSS_TARGET_PCT = 1.0
         const val RTT_TARGET_MS = 150
-        const val MAX_RTT_MS = 5_000 // echoes later than 2 s already count as lost
         const val MAX_TAIL_S = 30
     }
 }

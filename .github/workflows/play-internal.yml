@@ -49,6 +49,11 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+          # Same files as the Android job in spike.yml, so this run reuses that job's downloads.
+          cache-dependency-path: |
+            spikes/android-spike/**/*.gradle*
+            spikes/android-spike/gradle.properties
+            spikes/android-spike/gradle/wrapper/gradle-wrapper.properties
 
       # GitHub masks a secret only where its exact text appears; the private key inside the
       # Play JSON is printed differently (e.g. in an error), so mask each of its lines too.

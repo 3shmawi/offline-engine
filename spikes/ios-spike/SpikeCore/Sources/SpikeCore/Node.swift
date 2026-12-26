@@ -17,6 +17,8 @@ public final class Node: @unchecked Sendable {
     private let metrics: Metrics
     private let clock: () -> UInt64
     private let events: (String, String) -> Void
+    /// Called for every DATA packet from another device: origin, seq, sentMicros, arrival.
+    private let onArrival: ((UInt32, UInt32, UInt64, UInt64) -> Void)?
     private let lock = NSLock()
     private var links = [String: Link]()
     private var seq: UInt32 = 0
@@ -26,12 +28,14 @@ public final class Node: @unchecked Sendable {
     public var sending = true
 
     public init(nodeId: UInt32, role: Role, metrics: Metrics, clock: @escaping () -> UInt64,
-                events: @escaping (String, String) -> Void = { _, _ in }) {
+                events: @escaping (String, String) -> Void = { _, _ in },
+                onArrival: ((UInt32, UInt32, UInt64, UInt64) -> Void)? = nil) {
         self.nodeId = nodeId
         self.role = role
         self.metrics = metrics
         self.clock = clock
         self.events = events
+        self.onArrival = onArrival
     }
 
     public var hostId: UInt32? { lock.lock(); defer { lock.unlock() }; return _hostId }
@@ -103,6 +107,7 @@ public final class Node: @unchecked Sendable {
 
     private func onData(_ link: Link, _ p: Packet, _ raw: Data, _ now: UInt64) {
         if p.origin == nodeId { return }
+        onArrival?(p.origin, p.seq, p.sentMicros, now)
         if role == .host {
             sendTo(link, p.toEcho().encode())
             metrics.onStreamPacket(origin: p.origin, seq: p.seq, sentMicros: p.sentMicros, arrivalMicros: now)

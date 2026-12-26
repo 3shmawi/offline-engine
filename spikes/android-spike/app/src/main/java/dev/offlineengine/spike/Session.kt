@@ -2,8 +2,12 @@ package dev.offlineengine.spike
 
 import android.app.KeyguardManager
 import android.content.Context
+import android.media.AudioManager
+import android.media.ToneGenerator
 import android.os.BatteryManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import java.io.File
@@ -35,9 +39,20 @@ class Session(
         "${LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))}-${config.transport}-${config.role}-${config.label}"
             .replace(Regex("[^A-Za-z0-9._-]"), "_"),
     )
-    private val logger = CsvLogger(logDir, startMicros, ::nowMicros)
+    private val logger = CsvLogger(logDir, startMicros, withArrivals = config.range, ::nowMicros)
     private val metrics = Metrics()
-    val node = Node(nodeId, config.role, metrics, ::nowMicros, events = ::event).apply {
+    private val range = if (config.range) {
+        RangeTest(if (config.transport == TransportKind.WIFI) RangeTest.WIFI_COPIES else RangeTest.BLE_COPIES)
+    } else {
+        null
+    }
+    val node = Node(nodeId, config.role, metrics, ::nowMicros, events = ::event,
+        onArrival = range?.let { r ->
+            { origin, seq, sent, arrival ->
+                logger.arrival(origin, seq, sent, arrival)
+                r.arrival(origin, seq, sent, arrival)
+            }
+        }).apply {
         packetSize = config.packetSize
         sending = config.sending
     }
@@ -53,8 +68,9 @@ class Session(
     private var elapsedS = 0
     private var finished = false
     val summary = QuickSummary(judgeConnectTime = config.role == Role.MEMBER)
+    private val tone = range?.let { runCatching { ToneGenerator(AudioManager.STREAM_ALARM, 100) }.getOrNull() }
 
-    /** Verdict text once a quick test has finished, else null. */
+    /** Verdict text once a quick test or range test has finished, else null. */
     @Volatile var result: String? = null
         private set
 
@@ -89,6 +105,12 @@ class Session(
         }
         val snap = metrics.snapshot(nowMicros())
         summary.add(snap, node.peerCount)
+        val rssi = transport.rssi()
+        // The beep tells the riders to move; the alarm stream is heard from a pocket and in silent mode.
+        if (range?.add(snap, node.peerCount, rssi, nowMicros() / 1e6) == true) {
+            tone?.startTone(ToneGenerator.TONE_DTMF_D, 1_500)
+            event("range", range.status.replace("\n", " | "))
+        }
         elapsedS++
         val battery = context.getSystemService(BatteryManager::class.java)
             .getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
@@ -97,25 +119,29 @@ class Session(
             config.role.name.lowercase(), state, node.peerCount,
             snap.sent, snap.echoRecv, snap.rttP50Ms, snap.rttP95Ms, snap.rttMaxMs, snap.echoLossPct,
             snap.fwdRecv, snap.fwdLossPct, snap.fwdJitterMs, snap.rxBytes, snap.txBytes,
-            transport.rssi(), battery, if (headset != null) 1 else 0,
+            rssi, battery, if (headset != null) 1 else 0, range?.stop ?: "",
         ))
         lastLine = buildString {
+            range?.let { appendLine(it.status + "\n") }
             appendLine(transport.status())
             appendLine("node %08x  peers %d  state %s  battery %d%%".format(nodeId, node.peerCount, state, battery))
             appendLine("sent %d/s  echoes %d/s  rtt p50 %s p95 %s ms".format(snap.sent, snap.echoRecv, f(snap.rttP50Ms), f(snap.rttP95Ms)))
             appendLine("echo loss %s%%  fwd %d/s loss %s%% jitter %s ms".format(f(snap.echoLossPct), snap.fwdRecv, f(snap.fwdLossPct), f(snap.fwdJitterMs)))
-            appendLine("rx %d B/s  tx %d B/s  rssi %s".format(snap.rxBytes, snap.txBytes, transport.rssi()?.toString() ?: "-"))
+            appendLine("rx %d B/s  tx %d B/s  rssi %s".format(snap.rxBytes, snap.txBytes, rssi?.toString() ?: "-"))
             headset?.let { appendLine("headset route: ${it.currentRoute()}") }
             append("logs: ${logDir.name}")
             if (config.durationS > 0) append("\n\ntime left: ${(config.durationS - elapsedS).coerceAtLeast(0)} s")
         }
-        if (config.durationS > 0 && elapsedS >= config.durationS && !finished) {
-            finished = true
-            val r = summary.result()
-            result = r.text()
-            event("quick_result", r.text().replace("\n", " | "))
-            onFinished()
+        if (finished) return
+        val text = when {
+            range?.finished == true -> range.result()
+            config.durationS > 0 && elapsedS >= config.durationS -> summary.result().text()
+            else -> return
         }
+        finished = true
+        result = text
+        event(if (range != null) "range_result" else "quick_result", text.replace("\n", " | "))
+        onFinished()
     }
 
     private fun f(v: Double?) = v?.let { "%.1f".format(it) } ?: "-"
@@ -134,6 +160,7 @@ class Session(
         scheduler?.shutdownNow()
         runCatching { transport.stop() }
         runCatching { headset?.stop() }
+        tone?.let { Handler(Looper.getMainLooper()).postDelayed(it::release, 2_000) } // after the last beep
         event("stop", "")
         logger.close()
     }

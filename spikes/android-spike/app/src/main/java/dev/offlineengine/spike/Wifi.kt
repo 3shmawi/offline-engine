@@ -7,6 +7,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.net.wifi.SoftApConfiguration
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSpecifier
 import android.os.Build
@@ -86,7 +87,7 @@ class WifiHost(
                 val creds = WifiCredentials(ssid, pass, ip, security)
                 credentials = creds
                 state = "hotspot up ssid=$ssid ip=$ip"
-                events("hotspot_started", "ssid=$ssid ip=$ip security=$security candidates=${candidateAddresses()}")
+                events("hotspot_started", "ssid=$ssid ip=$ip security=$security ${channel(r)} candidates=${candidateAddresses()}")
                 val host = BleHost(context, node, label, withL2cap = false, events = events, wifiCredentials = { creds.encode() })
                 ble = host
                 runCatching { host.start() }.onFailure { events("error", "BLE credential server: ${it.message}") }
@@ -116,6 +117,21 @@ class WifiHost(
             val c = r.wifiConfiguration
             @Suppress("DEPRECATION")
             Triple(c?.SSID?.removeSurrounding("\"") ?: "", c?.preSharedKey?.removeSurrounding("\"") ?: "", "wpa2")
+        }
+    }
+
+    /** The hotspot's band: readable by apps from Android 16 only, and then only if the system fixed it. */
+    private fun channel(r: WifiManager.LocalOnlyHotspotReservation): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.BAKLAVA) return "band=unknown"
+        val channels = r.softApConfiguration.channels
+        return "band=" + (0 until channels.size()).joinToString("+") { i ->
+            val name = when (channels.keyAt(i)) {
+                SoftApConfiguration.BAND_2GHZ -> "2.4GHz"
+                SoftApConfiguration.BAND_5GHZ -> "5GHz"
+                SoftApConfiguration.BAND_6GHZ -> "6GHz"
+                else -> "mask${channels.keyAt(i)}" // several bands allowed: the system picks one
+            }
+            "$name/ch${channels.valueAt(i)}" // channel 0 = picked by the system
         }
     }
 
@@ -202,7 +218,10 @@ class WifiMember(
     private val events: (String, String) -> Unit,
 ) : Transport {
     private val cm = context.getSystemService(ConnectivityManager::class.java)
+    private val wifi = context.applicationContext.getSystemService(WifiManager::class.java)
     private var ble: BleMember? = null
+    @Volatile private var network: Network? = null
+    private var frequency = 0
     private var callback: ConnectivityManager.NetworkCallback? = null
     @Volatile private var socket: DatagramSocket? = null
     @Volatile private var link: UdpLink? = null
@@ -242,11 +261,13 @@ class WifiMember(
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 events("wifi_available", network.toString())
+                this@WifiMember.network = network
                 attach(network, c)
             }
 
             override fun onLost(network: Network) {
                 events("wifi_lost", network.toString())
+                this@WifiMember.network = null
                 detach("network lost")
                 state = "network lost, waiting"
             }
@@ -313,5 +334,24 @@ class WifiMember(
         state = "idle"
     }
 
-    override fun status(): String = "Wi-Fi member: $state host=${node.hostId?.let { "%08x".format(it) } ?: "?"}"
+    override fun status(): String = "Wi-Fi member: $state host=${node.hostId?.let { "%08x".format(it) } ?: "?"}" +
+        if (frequency > 0) " ${frequency}MHz" else ""
+
+    /** Signal of the host's hotspot. Only a joining Android phone can read it: not the host, not an iPhone. */
+    override fun rssi(): Int? {
+        val n = network ?: return null
+        @Suppress("DEPRECATION") // the replacement carries no WifiInfo before Android 12
+        val info = cm.getNetworkCapabilities(n)?.transportInfo as? WifiInfo
+            ?: if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) wifi.connectionInfo else null
+        if (info == null) return null
+        if (info.frequency > 0 && info.frequency != frequency) {
+            frequency = info.frequency
+            events("wifi_channel", "frequency=${frequency}MHz")
+        }
+        return info.rssi.takeIf { it > NO_SIGNAL_DBM }
+    }
+
+    private companion object {
+        const val NO_SIGNAL_DBM = -127 // what WifiInfo reports when it knows nothing
+    }
 }

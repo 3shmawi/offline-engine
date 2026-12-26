@@ -12,7 +12,7 @@ from probe_packet import Packet, decode  # noqa: E402
 
 HEADER = ("ts_iso,elapsed_s,platform,device,transport,role,app_state,peers,sent,echo_recv,rtt_p50_ms,"
           "rtt_p95_ms,rtt_max_ms,echo_loss_pct,fwd_recv,fwd_loss_pct,fwd_jitter_ms,rx_bytes,tx_bytes,"
-          "rssi_dbm,battery_pct,headset_load").split(",")
+          "rssi_dbm,battery_pct,headset_load,stop").split(",")
 
 
 def metrics_csv(seconds: int, loss: float = 1.0, p95: float = 80.0, battery_start: int = 90) -> str:
@@ -91,3 +91,66 @@ def test_reference_codec_matches_vectors():
         except ValueError:
             continue
         raise AssertionError(f"accepted {v['name']}")
+
+
+def arrivals(delay_ms, seconds: int = 20, drop=lambda seq: False) -> list[dict]:
+    """One packet every 20 ms; the receiver's clock is 5 s ahead of the sender's."""
+    return [{"origin": "0000000a", "seq": str(q), "sent_us": str(q * 20_000),
+             "arrival_us": str(round(q * 20_000 + (5_000 + delay_ms(q)) * 1000))}
+            for q in range(seconds * 50) if not drop(q)]
+
+
+def test_voice_lost_counts_only_what_copies_and_waiting_cannot_repair():
+    # The window is 10 s = 500 frames, in the receiver's time.
+    lost = lambda rows, copies: round(analyze.voice_lost_pct(rows, 8, 18, copies), 1)  # noqa: E731
+    assert lost(arrivals(lambda q: 10), 0) == 0.0
+    every_tenth = arrivals(lambda q: 10, drop=lambda q: q % 10 == 0)
+    assert lost(every_tenth, 0) == 10.0
+    assert lost(every_tenth, 3) == 0.0
+    # Gaps of 8 packets every second: 3 copies repair the last 3 frames of each.
+    gaps = arrivals(lambda q: 10, drop=lambda q: q % 50 < 8)
+    assert lost(gaps, 0) == 16.0
+    assert lost(gaps, 3) == 10.0
+    # 140 ms late is still played, 160 ms late is not (nor are its copies in even later packets).
+    assert lost(arrivals(lambda q: 10 + 140 * (q % 10 == 0)), 0) == 0.0
+    assert lost(arrivals(lambda q: 10 + 160 * (q % 10 == 0)), 0) == 10.0
+
+
+def test_voice_lost_when_nothing_was_sent_or_nothing_arrived():
+    rows = arrivals(lambda q: 10)
+    half = [r for r in rows if int(r["arrival_us"]) < 13_000_000]
+    assert round(analyze.voice_lost_pct(half, 8, 18, 0), 0) == 50
+    assert analyze.voice_lost_pct(rows, 100, 110, 0) == 100.0
+
+
+def test_range_test_gets_one_row_per_stop(tmp_path):
+    d = write_session(tmp_path / "s1", seconds=20)
+    rows = list(csv.DictReader(io.StringIO((d / "metrics.csv").read_text())))
+    for r in rows:
+        t = int(r["elapsed_s"])
+        r["stop"] = "10 m pocket" if 6 <= t < 11 else "50 m pocket" if 13 <= t < 18 else ""
+        if t in (13, 14):  # the link was gone: nothing sent, nothing back
+            r.update(peers=0, sent=0, echo_recv=0, rtt_p95_ms="", rssi_dbm=-90)
+    out = io.StringIO()
+    w = csv.DictWriter(out, HEADER)
+    w.writeheader()
+    w.writerows(rows)
+    (d / "metrics.csv").write_text(out.getvalue())
+    a = arrivals(lambda q: 10, drop=lambda q: 350 <= q < 450)  # silent from 12 s to 14 s
+    (d / "arrivals.csv").write_text("origin,seq,sent_us,arrival_us\n" + "".join(",".join(r.values()) + "\n" for r in a))
+    session = analyze.load([str(d)])[0]
+    near, far = analyze.stops(session)
+    assert (near["stop"], near["voice_lost_pct"], near["round_trip_lost_pct"]) == ("10 m pocket", 0.0, 2.0)
+    assert (near["signal_dbm"], near["locked_pct"]) == (-60, 100)
+    assert (far["stop"], far["voice_lost_pct"]) == ("50 m pocket", 40.0)
+    assert far["round_trip_lost_pct"] == 41.2  # 2 of 5 s without a link, and 1 echo in 50 missing
+    assert "| 50 m pocket | 40.0 |" in analyze.stops_markdown([session])
+    with zipfile.ZipFile(tmp_path / "x.zip", "w") as z:
+        for f in d.iterdir():
+            z.write(f, f"s1/{f.name}")
+    assert analyze.stops(analyze.load([str(tmp_path / "x.zip")])[0]) == [near, far]
+
+
+def test_logs_without_stops_have_no_range_table(tmp_path):
+    write_session(tmp_path / "s1", seconds=5)
+    assert analyze.stops_markdown(analyze.load([str(tmp_path)])) == ""

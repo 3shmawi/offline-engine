@@ -30,6 +30,11 @@ jobs:
           java-version: '17'
           # Cache Gradle downloads: uncached runs hit Maven Central rate limits (HTTP 429).
           cache: gradle
+          # Its own key: with the default one, whichever Gradle build saves first shuts the other out.
+          cache-dependency-path: |
+            spikes/android-spike/**/*.gradle*
+            spikes/android-spike/gradle.properties
+            spikes/android-spike/gradle/wrapper/gradle-wrapper.properties
       - name: Test, lint, build
         run: ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
       - name: Upload APK
@@ -63,6 +68,10 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+          cache-dependency-path: |
+            core/**/*.gradle*
+            core/gradle.properties
+            core/gradle/wrapper/gradle-wrapper.properties
       - name: JVM tests (includes spec/vectors conformance)
         run: ./gradlew --no-daemon jvmTest
       - name: Upload test reports
@@ -85,6 +94,10 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+          cache-dependency-path: |
+            core/**/*.gradle*
+            core/gradle.properties
+            core/gradle/wrapper/gradle-wrapper.properties
       - name: Kotlin/Native tests (iOS Simulator, macOS) and XCFramework
         working-directory: core
         run: ./gradlew --no-daemon iosSimulatorArm64Test macosArm64Test assembleOfflineEngineCoreReleaseXCFramework

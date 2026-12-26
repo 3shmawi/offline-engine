@@ -78,6 +78,7 @@ Every run gets a higher version code (the run number), so you can re-run as ofte
 | "The caller does not have permission" | Step 3: give the service account access to this app |
 | "Only releases with status draft may be created on draft app" | Leave `PLAY_RELEASE_STATUS` unset (draft) until the app's first release is rolled out |
 | "APK specifies a version code that has already been used" | Someone uploaded a higher version code by hand; re-run the workflow until the run number passes it |
+| "Received status code 429" from `repo.maven.apache.org` | Maven Central is limiting GitHub's runners. Run the CI workflow on the same branch first, so its Android job saves the downloads, then re-run |
 | "The Android App Bundle was signed with the wrong key" | Play remembers the first upload key. Use the keystore from that first upload (check your `~/.app-secrets/apps/offline-engine/` backup) |
 
 ## Security notes

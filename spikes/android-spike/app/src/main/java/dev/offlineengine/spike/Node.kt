@@ -22,6 +22,8 @@ class Node(
     private val metrics: Metrics,
     private val clockMicros: () -> Long,
     private val events: (String, String) -> Unit = { _, _ -> },
+    /** Called for every DATA packet from another device: origin, seq, sentMicros, arrival. */
+    private val onArrival: ((Int, Int, Long, Long) -> Unit)? = null,
 ) {
     private val links = ConcurrentHashMap<String, Link>()
     private var seq = 0
@@ -88,6 +90,7 @@ class Node(
 
     private fun onData(from: Link, p: Packet, bytes: ByteArray, length: Int, now: Long) {
         if (p.origin == nodeId) return
+        onArrival?.invoke(p.origin, p.seq, p.sentMicros, now)
         if (role == Role.HOST) {
             sendTo(from, p.toEcho().encode())
             metrics.onStreamPacket(p.origin, p.seq, p.sentMicros, now)

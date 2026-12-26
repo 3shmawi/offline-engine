@@ -18,6 +18,8 @@ data class SpikeConfig(
     val durationS: Int = 0,
     /** Quick test: show a PASS/FAIL verdict when the run ends. */
     val quick: Boolean = false,
+    /** Range test: the guided walk of [RangeTest]; also logs every received packet. */
+    val range: Boolean = false,
 )
 
 object Uuids {

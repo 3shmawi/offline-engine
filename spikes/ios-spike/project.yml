@@ -38,6 +38,8 @@ targets:
       path: OESpike/Info.plist
       properties:
         CFBundleDisplayName: OE Spike
+        # XcodeGen writes a fixed "1" unless told otherwise, and TestFlight refuses a repeated number.
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSBluetoothAlwaysUsageDescription: Connects to nearby test devices over Bluetooth to measure the link.

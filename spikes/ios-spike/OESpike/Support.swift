@@ -23,6 +23,8 @@ struct SpikeConfig {
     var manualWifi = ""
     /// Stop automatically after this many seconds (0 = run until Stop).
     var durationS = 0
+    /// Range test: the guided walk of `RangeTest`; also logs every received packet.
+    var range = false
 }
 
 enum Uuids {

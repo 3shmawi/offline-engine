@@ -1,6 +1,6 @@
 # ADR 0005 — One C library for the voice path
 
-- **Status:** Proposed; for the owner's review in the Stage 3 PR
+- **Status:** Accepted by the owner, 2026-12-25
 - **Date:** 2026-12-24
 
 ## Context

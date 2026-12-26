@@ -97,6 +97,7 @@ Every run gets a new build number (the run number), so you can re-run it as ofte
 | "Cloud signing permission error" | The certificate secrets are missing, so Xcode tried cloud signing. Run `tool/setup_test_distribution.sh --ios` with `IOS_CERTIFICATE_P12_PATH` set |
 | "holds no Apple Distribution identity" | The `.p12` is a development certificate, or it was exported without its private key. Export the **Apple Distribution** certificate *with* its key from Keychain Access |
 | "No profiles for 'com.mohager.oespike' were found" | Fixed by the profile step: the build now uses an API-created profile. If you see it again, read the "Create the App Store profile" step's output |
+| "The bundle version must be higher than the previously uploaded version" | The app was built with a fixed build number. `CFBundleVersion` in `spikes/ios-spike/project.yml` must be `$(CURRENT_PROJECT_VERSION)` |
 | App Store Connect: "bundle ID … is not registered" / "Hotspot capability is off" | The key may not change identifiers. Do step 3 by hand, then rerun |
 | App Store Connect: "certificate is not among this team's distribution certificates" | The `.p12` is revoked or from another team. Export the current Apple Distribution certificate, then run `tool/setup_test_distribution.sh --ios` again |
 | "No suitable application records were found" | Step 4: the app record doesn't exist, or its bundle ID differs from `SPIKE_APP_ID` |
