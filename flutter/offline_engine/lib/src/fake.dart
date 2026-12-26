@@ -103,15 +103,17 @@ final class FakeOfflineEngine implements OfflineEngine {
     }
   }
 
-  /// Moves the phone too far away. As a member it starts reconnecting. As the
-  /// host it stays alone in the room and the others get a new host.
+  /// Moves the phone too far away. It starts reconnecting, and so does
+  /// somebody who is left behind alone. Two or more get a new host if they
+  /// need one.
   void goOutOfRange() {
     if (_away) return;
     _away = true;
     _room?._goAway();
   }
 
-  /// Brings the phone back. It gets its old id again.
+  /// Brings the phone back. It gets its old id again. If its place was given
+  /// away, it keeps reconnecting until somebody leaves.
   void comeBack() {
     if (!_away) return;
     _away = false;
@@ -122,9 +124,6 @@ final class FakeOfflineEngine implements OfflineEngine {
       });
     }
   }
-
-  /// Ends the room for this phone, as when Bluetooth is switched off.
-  void loseRoom() => _room?._close(CloseReason.lost);
 
   Future<void> _connect({bool join = false}) async {
     if (_room != null || _waiting != null) {
@@ -179,6 +178,12 @@ final class _Group {
   final int capacity;
   final Duration delay;
   final members = <_FakeRoom>[];
+
+  /// The ids of those who dropped out without leaving.
+  final missing = <int>{};
+
+  /// Back in range, but the room is full.
+  final waiting = <_FakeRoom>[];
   int nextId = 1;
 
   /// Null for a moment after the host has gone.
@@ -186,16 +191,31 @@ final class _Group {
 
   bool get isFull => members.length >= capacity;
 
+  /// Whether the only phone here still looks for others.
+  bool get isCutOff => members.length == 1 && missing.isNotEmpty;
+
   void add(_FakeRoom room) {
     if (members.isEmpty) host = room;
-    members
-      ..add(room)
-      ..sort((a, b) => a._id.compareTo(b._id));
+    _insert(room);
     publish();
   }
 
-  void remove(_FakeRoom room) {
+  void _insert(_FakeRoom room) => members
+    ..add(room)
+    ..sort((a, b) => a._id.compareTo(b._id));
+
+  void comeBack(_FakeRoom room) {
+    // It can't know who left while it was away, so it looks for all of them.
+    if (members.isEmpty) missing.addAll(room.status.members.map((m) => m.id));
+    missing.remove(room._id);
+    isFull ? waiting.add(room) : add(room);
+  }
+
+  void remove(_FakeRoom room, {required bool left}) {
+    waiting.remove(room);
     if (!members.remove(room)) return;
+    if (!left) missing.add(room._id);
+    if (waiting.isNotEmpty) _insert(waiting.removeAt(0));
     if (host != room) return publish();
     host = null;
     if (members.isEmpty) return;
@@ -206,15 +226,17 @@ final class _Group {
         (m) => m._engine.platform == MemberPlatform.android,
         orElse: () => members.first,
       );
-      for (final m in members) {
-        m._engine._tell('host_changed', '${next._id}');
+      if (!isCutOff) {
+        for (final m in members) {
+          m._engine._tell('host_changed', '${next._id}');
+        }
       }
       publish();
     });
   }
 
   void publish() {
-    if (host == null) {
+    if (host == null || isCutOff) {
       for (final m in members) {
         m._update(RoomState.reconnecting, m.status.members);
       }
@@ -265,7 +287,18 @@ final class _FakeRoom implements Room {
   }
 
   @override
-  Future<void> leave() async => _close(CloseReason.left);
+  Future<void> leave() async {
+    if (status.state == RoomState.closed) return;
+    _group.remove(this, left: true);
+    _update(RoomState.closed, status.members);
+    _engine
+      .._room = null
+      .._tell('room_closed');
+    unawaited(_changes.close());
+    for (final c in _channels.values) {
+      unawaited(c._messages.close());
+    }
+  }
 
   RoomMember _asMember({required bool isHost}) => RoomMember(
     id: _id,
@@ -274,50 +307,28 @@ final class _FakeRoom implements Room {
     isHost: isHost,
   );
 
-  void _update(RoomState state, List<RoomMember> members, [CloseReason? why]) {
-    final next = RoomStatus(
-      state: state,
-      selfId: _id,
-      members: members,
-      closeReason: why,
-    );
+  void _update(RoomState state, List<RoomMember> members) {
+    final next = RoomStatus(state: state, selfId: _id, members: members);
     if (next == status) return;
     status = next;
     _changes.add(next);
   }
 
   void _goAway() {
-    final wasHost = _group.host == this;
-    _group.remove(this);
-    if (wasHost) {
-      _update(
-        RoomState.connected,
-        List.unmodifiable([_asMember(isHost: true)]),
-      );
-    } else {
+    _group.remove(this, left: false);
+    // Somebody who was alone already doesn't notice.
+    if (status.members.length > 1) {
       _update(RoomState.reconnecting, status.members);
     }
   }
 
   void _comeBack() {
-    if (status.state == RoomState.closed || _group.members.contains(this)) {
+    if (status.state == RoomState.closed ||
+        _group.members.contains(this) ||
+        _group.waiting.contains(this)) {
       return;
     }
-    if (_group.isFull) return _close(CloseReason.lost);
-    _group.add(this);
-  }
-
-  void _close(CloseReason why) {
-    if (status.state == RoomState.closed) return;
-    _group.remove(this);
-    _update(RoomState.closed, status.members, why);
-    _engine
-      .._room = null
-      .._tell('room_closed', why.name);
-    unawaited(_changes.close());
-    for (final c in _channels.values) {
-      unawaited(c._messages.close());
-    }
+    _group.comeBack(this);
   }
 }
 
@@ -348,7 +359,6 @@ final class _FakeChannel implements RoomChannel {
     if (_room.status.state != RoomState.connected) {
       throw const NotConnectedException();
     }
-    if (_room._engine._away) return; // A host alone: nobody hears it.
     final message = RoomMessage(_room._id, Uint8List.fromList(bytes));
     for (final other in _room._group.members) {
       if (other == _room) continue;

@@ -67,6 +67,7 @@ await room.leave();                          // also stops the voice
 Rules that surprise people:
 - **Errors** are `EngineException`s. The class is sealed, so a `switch` shows a missing case (see `explain` in the example).
 - **Streams don't repeat the current value.** Read `status` first, then listen.
+- **`reconnecting` has no time limit.** The engine looks for the group until the app calls `leave`, so show "looking for the group" and a way to leave. A phone that is left behind alone is reconnecting too.
 - **One room at a time.** When the app opens again during a ride, take `engine.currentRoom` and `voice.current`.
 - **Start voice while the app is on the screen.** Phones refuse to start a microphone in the background.
 - **The invite is the key to the room.** Don't log it.
@@ -77,7 +78,6 @@ Rules that surprise people:
 engine.nextFailure = const RoomFullException(); // The next create or join fails.
 engine.goOutOfRange();                          // Reconnecting…
 engine.comeBack();
-engine.loseRoom();                              // Bluetooth was switched off.
 
 talk.phoneCall(active: true);
 talk.memberSpeaks(2, speaking: true);

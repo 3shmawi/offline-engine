@@ -31,33 +31,20 @@ enum RoomState {
   /// Messages and voice get through.
   connected,
 
-  /// The host is out of reach. The engine looks for it, or for a new one.
+  /// Nobody else in the room can be reached, or the host has just gone. The
+  /// engine looks for the group until the app calls [Room.leave]. There is no
+  /// time limit, so show the user a way to leave.
   reconnecting,
 
-  /// The end. [RoomStatus.closeReason] says why.
+  /// The end: the app called [Room.leave].
   closed,
-}
-
-/// Why a room closed.
-enum CloseReason {
-  /// The app called [Room.leave].
-  left,
-
-  /// The group could not be reached any more, or Bluetooth or Wi-Fi was
-  /// switched off.
-  lost,
 }
 
 /// A room at one moment. Never changes, so it fits any state management.
 @immutable
 final class RoomStatus {
   /// Made by the engine.
-  const new({
-    required this.state,
-    required this.selfId,
-    required this.members,
-    this.closeReason,
-  });
+  const new({required this.state, required this.selfId, required this.members});
 
   /// Whether the room works.
   final RoomState state;
@@ -68,9 +55,6 @@ final class RoomStatus {
   /// Everybody in the room, this phone included. While reconnecting, the last
   /// known list.
   final List<RoomMember> members;
-
-  /// Set when [state] is [RoomState.closed].
-  final CloseReason? closeReason;
 
   /// This phone.
   RoomMember get self => members.firstWhere((m) => m.id == selfId);
@@ -83,12 +67,10 @@ final class RoomStatus {
       other is RoomStatus &&
       other.state == state &&
       other.selfId == selfId &&
-      other.closeReason == closeReason &&
       listEquals(other.members, members);
 
   @override
-  int get hashCode =>
-      Object.hash(state, selfId, closeReason, Object.hashAll(members));
+  int get hashCode => Object.hash(state, selfId, Object.hashAll(members));
 
   @override
   String toString() =>

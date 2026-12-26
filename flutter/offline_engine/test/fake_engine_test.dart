@@ -81,7 +81,6 @@ void main() {
 
     await a.leave();
     expect(a.status.state, RoomState.closed);
-    expect(a.status.closeReason, CloseReason.left);
     expect(mo.currentRoom, isNull);
     expect(b.status.state, RoomState.reconnecting);
     expect(
@@ -114,13 +113,14 @@ void main() {
   test('a host that goes too far comes back as a member', () async {
     final (a, b, c) = await three();
     mo.goOutOfRange();
-    expect(a.status.isHost, isTrue);
-    expect(ids(a), [1]);
-    var heard = 0;
-    b.channel(1).messages.listen((_) => heard++);
-    await a.channel(1).send(Uint8List(1));
+    expect(a.status.state, RoomState.reconnecting);
+    expect(ids(a), [1, 2, 3]);
+    expect(
+      a.channel(1).send(Uint8List(1)),
+      throwsA(isA<NotConnectedException>()),
+    );
     await settle();
-    expect(heard, 0);
+    expect(b.status.state, RoomState.connected);
     expect(c.status.isHost, isTrue);
 
     mo.comeBack();
@@ -130,43 +130,86 @@ void main() {
     expect(ids(a), [1, 2, 3]);
   });
 
-  test('the last one out of range finds the room again', () async {
+  test('of two people, both look for each other', () async {
     final a = await create(mo);
     final b = await sara.joinRoom(a.invite, displayName: 'Sara');
-    sara.goOutOfRange();
-    await a.leave();
-    sara.comeBack();
+    final events = <String>[];
+    sara.diagnostics.listen((d) => events.add('$d'));
+    mo.goOutOfRange();
     await settle();
-    expect(b.status.state, RoomState.connected);
-    expect(b.status.isHost, isTrue);
+    for (final r in [a, b]) {
+      expect(r.status.state, RoomState.reconnecting);
+      expect(ids(r), [1, 2]);
+    }
+    expect(events, isEmpty);
+    mo.comeBack();
+    await settle();
+    for (final r in [a, b]) {
+      expect(r.status.state, RoomState.connected);
+      expect(ids(r), [1, 2]);
+    }
+  });
+
+  test('somebody alone who left nobody behind is not reconnecting', () async {
+    final a = await create(mo);
+    mo.goOutOfRange();
+    expect(a.status.state, RoomState.connected);
+    mo.comeBack();
+    await settle();
+    expect(a.status.state, RoomState.connected);
+    final b = await sara.joinRoom(a.invite, displayName: 'Sara');
+    await b.leave();
+    expect(a.status.state, RoomState.connected);
+    expect(ids(a), [1]);
   });
 
   test(
-    'a place that was given away closes the room for the one who left it',
+    'who comes back to an empty room keeps looking, and can be joined',
     () async {
-      final a = await create(mo, capacity: 2);
+      final a = await create(mo);
       final b = await sara.joinRoom(a.invite, displayName: 'Sara');
       sara.goOutOfRange();
-      await omar.joinRoom(a.invite, displayName: 'Omar');
+      await a.leave();
       sara.comeBack();
       await settle();
-      expect(b.status.closeReason, CloseReason.lost);
-      expect(sara.currentRoom, isNull);
+      expect(b.status.state, RoomState.reconnecting);
+      expect(sara.currentRoom, same(b));
+      await omar.joinRoom(a.invite, displayName: 'Omar');
+      expect(b.status.state, RoomState.connected);
+      expect(b.status.isHost, isTrue);
+      expect(ids(b), [2, 3]);
     },
   );
 
-  test('losing the room ends its streams', () async {
+  test('a place that was given away is waited for', () async {
+    final a = await create(mo, capacity: 2);
+    final b = await sara.joinRoom(a.invite, displayName: 'Sara');
+    sara.goOutOfRange();
+    await omar.joinRoom(a.invite, displayName: 'Omar');
+    sara.comeBack();
+    await settle();
+    expect(b.status.state, RoomState.reconnecting);
+    await a.leave();
+    await settle();
+    expect(b.status.state, RoomState.connected);
+    expect(ids(b), [2, 3]);
+  });
+
+  test('leaving ends the streams, also out of range', () async {
     final (a, b, _) = await three();
     final done = Future.wait<void>([
       b.statusChanges.drain(),
       b.channel(1).messages.drain(),
     ]);
-    sara.loseRoom();
-    await done;
-    expect(b.status.closeReason, CloseReason.lost);
-    expect(ids(a), [1, 3]);
+    sara.goOutOfRange();
     await b.leave();
-    expect(b.status.closeReason, CloseReason.lost);
+    await done;
+    expect(b.status.state, RoomState.closed);
+    expect(ids(a), [1, 3]);
+    await b.leave(); // Again, and harmless.
+    sara.comeBack();
+    await settle();
+    expect(ids(a), [1, 3]);
   });
 
   test('joining fails with the reason', () async {
@@ -241,7 +284,7 @@ void main() {
     for (final secret in ['Host', 'Sara', 'Omar', a.invite.encode()]) {
       expect(logged, isNot(contains(secret)));
     }
-    expect(events, ['room_joined 1', 'room_closed left']);
+    expect(events, ['room_joined 1', 'room_closed']);
   });
 
   test('exceptions read well in a log', () {

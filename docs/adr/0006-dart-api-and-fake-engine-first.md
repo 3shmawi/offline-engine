@@ -29,6 +29,7 @@ Start Stage 4 on `stage/4-flutter-sdk`, limited to what does not depend on a gat
 | Channels by name | numbers 0–255 | that is what the protocol sends (§5); names would need a table on every phone |
 | Any message size | at most 477 bytes | Bluetooth MTU 512 − 32 frame − 3 header; there is no fragmentation. Keeps apps independent of the link choice |
 | `voice.mode = …`, `voice.setTransmitting` | `Future` methods | they cross to native code and can take a moment |
+| Why a room closed (`closeReason`, in the first version of this API) | removed on 2026-12-26 | the engine never gives up (ADR 0008), so a room closes only when the app leaves it |
 | Open mic in the example | push-to-talk is the default | the voice research recommends it as the base mode in wind (`docs/research/2026-12-23-voice-quality.ar.md`) |
 | — | `currentRoom`, `current` | Android can close the screens during a ride while the engine keeps running |
 
@@ -36,9 +37,11 @@ The host is visible (`isHost`) but not chosen by the app. The link is not visibl
 
 ## What the API promises that the core does not do yet
 
-- **A rider who drops out comes back into the same room.** The API says `reconnecting` until then. In the simulator, the core reunited 2 phones after a 2 s dropout, but not after 5, 10 or 30 s: the phone that is cut off opens the room again on its own (`docs/wire-protocol.md` §6.2, "split brain is not handled"). This has to be fixed before the real engine is connected.
+- **`reconnecting` while Bluetooth or Wi-Fi is switched off.** The binding must keep the room and search again when the radio is back.
 - `linkQuality` of a member: the core knows the round trip of its own links only. The API allows null.
 - Diagnostics without names: the core's `member_joined` event contains the name today. The binding must leave it out.
+
+**Done since then:** a rider who drops out comes back into the same room (ADR 0008, `docs/wire-protocol.md` §6.3). This is tested in the simulator only; on phones it is UNVERIFIED.
 
 ## Consequences
 
