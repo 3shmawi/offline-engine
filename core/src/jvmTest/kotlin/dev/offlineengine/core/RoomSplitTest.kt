@@ -122,6 +122,33 @@ class RoomSplitTest {
     }
 
     @Test
+    fun aMemberThatAFullRoomTurnsAwayKeepsLooking() {
+        val net = SimNetwork(seed = 15)
+        val small = RoomConfig(capacity = 3)
+        val nodes = List(6) { net.node("P$it", config = small) }
+        val (a, b, c, d, e) = nodes
+        val f = nodes[5]
+        fun joined(vararg n: SimNetwork.Node) = net.runUntil(net.now + 40_000) { n.all { it.room.state == RoomState.CONNECTED } }
+        a.room.create(net.now)
+        b.room.join(net.now)
+        assertTrue(joined(b))
+        b.zone = 1
+        assertTrue(net.runUntil(net.now + 20_000) { b.room.state == RoomState.RECONNECTING && b.hostingTag != null })
+        listOf(c, d).forEach { it.room.join(net.now) }
+        listOf(e, f).forEach { it.zone = 1; it.room.join(net.now) }
+        assertTrue(joined(c, d, e, f))
+        // Not the first successor, so it searches before it would take over. Host A is full and never saw it.
+        val last = listOf(e, f).maxByOrNull { it.room.memberId }!!
+        last.zone = 0
+        net.run(20_000)
+        assertTrue(last.events.any { " join_rejected " in it }, "met the full room: ${last.events}")
+        assertEquals(RoomState.RECONNECTING, last.room.state)
+        assertEquals(3, a.room.roster.members.size)
+        last.zone = 1
+        assertTrue(joined(last), "back with its own group: ${last.events.takeLast(6)}")
+    }
+
+    @Test
     fun groupsTooLargeForOneRoomStayApartUntilThereIsSpace() {
         val net = SimNetwork(seed = 41)
         val r = SplitRoom(net, 6, iPhone = { false })
