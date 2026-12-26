@@ -44,7 +44,8 @@ final class RoomLoopbackTests: XCTestCase {
         let roomId = Bytes.kotlin(Data((0..<16).map { UInt8($0) }))
         let roomKey = crypto.randomBytes(size: 32)
         let config = RoomConfig(capacity: 8, hostTimeoutMs: 3000, linkTimeoutMs: 3000, pingIntervalMs: 1000,
-                                takeoverStepMs: 3000, rejoinGraceMs: 10000)
+                                takeoverStepMs: 3000, rejoinGraceMs: 10000, hostSearchMs: 5000,
+                                hostSearchPeriodMs: 15000, handoverGraceMs: 5000)
         let wire = Wire()
         let ht = Transport(wire: wire), mt = Transport(wire: wire)
         let hl = Listener(), ml = Listener()
@@ -59,8 +60,8 @@ final class RoomLoopbackTests: XCTestCase {
         host.create(nowMs: now)
         member.join(nowMs: now)
         XCTAssertTrue(mt.searching)
-        host.onLinkUp(linkId: "L1", nowMs: now)
-        member.onLinkUp(linkId: "L1", nowMs: now)
+        host.onLinkUp(linkId: "L1", nowMs: now, outgoing: false)
+        member.onLinkUp(linkId: "L1", nowMs: now, outgoing: true)
 
         func run(_ ms: Int64) {
             let end = now + ms

@@ -11,6 +11,9 @@ import kotlin.random.Random
  * - Every datagram is independently lost with [lossPct] and delayed by
  *   [baseLatencyMs] + uniform(0, [jitterMs]). Jitter reorders packets.
  * - [kill] makes a node silent: its peers are NOT told and must detect it by timeout.
+ * - Nodes hear each other only inside the same [Node.zone]. Moving a node to another zone (or
+ *   setting [Node.away]) takes it out of range: its packets are lost and it is not discovered,
+ *   but its room keeps running and nobody is told. Moving it back ends that.
  * - Time advances in [stepMs] steps; every live room is ticked each step.
  */
 class SimNetwork(
@@ -20,17 +23,26 @@ class SimNetwork(
     var jitterMs: Long = 0,
     private val stepMs: Long = 10,
     private val connectDelayMs: Long = 300,
+    /** iPhones in the background: an Android phone can't discover them as hosts (an iPhone can). */
+    private val iPhoneHostsHidden: Boolean = false,
 ) {
     private val rnd = Random(seed)
     var now = 0L
         private set
 
-    inner class Node(val name: String) : RoomTransport {
+    inner class Node(val name: String, val platform: Platform) : RoomTransport {
         lateinit var room: Room
         var alive = true
         var hostingTag: Long? = null
         var searchingTag: Long? = null
         var searchSinceMs = 0L
+        /** Radio range: nodes with the same zone hear each other, others don't. */
+        var zone = 0
+        /** Out of range of everyone. Setting it back to false returns to zone 0. */
+        var away: Boolean
+            get() = zone < 0
+            set(v) { zone = if (v) -1 - nodes.indexOf(this) else 0 }
+        internal val seenSinceMs = HashMap<Node, Long>() // hosts heard in the current search
         val data = mutableListOf<Triple<Int, Int, String>>() // sender, appChannel, text
         val events = mutableListOf<String>()
         val states = mutableListOf<RoomState>()
@@ -53,21 +65,26 @@ class SimNetwork(
             val at = now + baseLatencyMs + if (jitterMs > 0) rnd.nextLong(jitterMs + 1) else 0
             val copy = bytes.copyOf()
             schedule(at) {
-                if (peer.alive && links.containsKey(linkId)) peer.room.onBytes(linkId, copy, now)
+                // Also when this side has closed the link meanwhile: what was sent before still arrives.
+                if (inRange(this, peer)) peer.room.onBytes(linkId, copy, now)
             }
         }
 
         override fun closeLink(linkId: String) {
             val link = links.remove(linkId) ?: return
             val peer = link.other(this)
-            // The peer notices the disconnect a moment later (like a BLE disconnect event).
-            schedule(now + baseLatencyMs) { if (peer.alive) peer.room.onLinkDown(linkId, now) }
+            // In range, the peer notices the disconnect a moment later (like a BLE disconnect event).
+            // Out of range it hears nothing and has to time out by itself.
+            if (inRange(this, peer)) schedule(now + baseLatencyMs) { if (peer.alive) peer.room.onLinkDown(linkId, now) }
         }
 
         override fun startHosting(roomTag: Long) { hostingTag = roomTag }
         override fun stopHosting() { hostingTag = null }
         override fun findHost(roomTag: Long) {
-            if (searchingTag == null) searchSinceMs = now
+            if (searchingTag == null) {
+                searchSinceMs = now
+                seenSinceMs.clear()
+            }
             searchingTag = roomTag
         }
         override fun stopSearching() { searchingTag = null }
@@ -91,11 +108,13 @@ class SimNetwork(
     }
 
     fun node(name: String, platform: Platform = Platform.ANDROID, config: RoomConfig = RoomConfig()): Node {
-        val n = Node(name)
+        val n = Node(name, platform)
         n.room = Room(ROOM_ID, ROOM_KEY, JvmCrypto, name, platform, n, n.listener, config)
         nodes += n
         return n
     }
+
+    private fun inRange(a: Node, b: Node) = a.alive && b.alive && a.zone == b.zone
 
     fun kill(n: Node) {
         n.alive = false
@@ -118,16 +137,24 @@ class SimNetwork(
         return done()
     }
 
+    /** A searching node connects to the host it has heard for longest, [connectDelayMs] after first hearing it. */
     private fun discover() {
         for (n in nodes) {
             val tag = n.searchingTag ?: continue
-            if (!n.alive || now - n.searchSinceMs < connectDelayMs) continue
-            val host = nodes.firstOrNull { it !== n && it.alive && it.hostingTag == tag } ?: continue
+            if (!n.alive) continue
+            val heard = nodes.filter {
+                it !== n && it.hostingTag == tag && inRange(it, n) &&
+                    !(iPhoneHostsHidden && it.platform == Platform.IOS && n.platform == Platform.ANDROID)
+            }
+            n.seenSinceMs.keys.retainAll(heard.toSet())
+            heard.forEach { n.seenSinceMs.getOrPut(it) { now } }
+            val host = heard.minByOrNull { n.seenSinceMs.getValue(it) } ?: continue
+            if (now - maxOf(n.searchSinceMs, n.seenSinceMs.getValue(host)) < connectDelayMs) continue
             val id = "L${nextLinkId++}"
             links[id] = SimLink(id, n, host)
             n.searchingTag = null
-            host.room.onLinkUp(id, now)
-            n.room.onLinkUp(id, now)
+            host.room.onLinkUp(id, now, outgoing = false)
+            n.room.onLinkUp(id, now, outgoing = true)
         }
     }
 

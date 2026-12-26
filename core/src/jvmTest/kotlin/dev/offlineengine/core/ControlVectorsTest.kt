@@ -34,9 +34,10 @@ class ControlVectorsTest {
     )
 
     private fun expected(name: String, f: JsonObject): Control = when (name) {
-        "join_req", "join_req_rejoin" -> Control.JoinReq(
+        "join_req", "join_req_rejoin", "join_req_host_offer" -> Control.JoinReq(
             hex(f.s("nonce")), f.s("name"), Platform.of(f.i("platform")), f.i("capabilities"),
             if (f.containsKey("previousMemberId")) f.i("previousMemberId") else null,
+            if (f.containsKey("hostMembers")) f.i("hostMembers") else null,
         )
         "join_ack" -> Control.JoinAck(hex(f.s("nonce")), f.i("memberId"), f.i("hostId"), f.l("hostMicros"), roster(f.getValue("roster").o))
         "join_reject" -> Control.JoinReject(hex(f.s("nonce")), f.i("reason"))
@@ -46,6 +47,7 @@ class ControlVectorsTest {
         "pong" -> Control.Pong(f.l("pingId"), f.l("micros"))
         "ack" -> Control.Ack(f.getValue("entries").jsonArray.map { AckEntry(it.o.i("sender"), it.o.l("seq")) })
         "host_handover" -> Control.HostHandover(f.i("newHostId"), f.l("rosterVersion"))
+        "rel_skip" -> Control.RelSkip(f.i("sender"), f.getValue("ranges").jsonArray.map { SkipRange(it.o.i("first"), it.o.i("count")) })
         else -> fail("unknown vector $name")
     }
 

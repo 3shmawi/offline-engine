@@ -188,6 +188,50 @@ class ReliabilityTest {
     }
 
     @Test
+    fun skippedRelSeqsAreNotWaitedForAlsoAcrossTheWrap() {
+        val buf = InOrderBuffer()
+        buf.setBaseline(65_534, 0)
+        assertTrue(buf.accept(2, b(2), 0).second.isEmpty(), "65534..1 are missing")
+        val (missing, out) = buf.skip(SkipRange(65_533, 5), 10)
+        assertEquals(listOf(SkipRange(65_534, 4)), missing, "65533 is behind the baseline")
+        assertEquals(listOf(2), out.map { it[0].toInt() })
+        assertEquals(3, buf.nextExpected)
+        assertEquals(0, buf.skipped, "not counted as a lost frame")
+    }
+
+    @Test
+    fun aSkipBeforeItsTurnOrBeforeTheBaselineStillCounts() {
+        val buf = InOrderBuffer()
+        buf.skip(SkipRange(6, 2), 0)
+        buf.setBaseline(5, 0)
+        assertEquals(1, buf.accept(5, b(5), 0).second.size)
+        assertEquals(8, buf.nextExpected)
+        assertTrue(buf.accept(9, b(9), 0).second.isEmpty())
+        assertEquals(listOf(SkipRange(8, 1)), buf.skip(SkipRange(8, 2), 0).first, "9 is here already")
+        assertEquals(10, buf.nextExpected)
+    }
+
+    @Test
+    fun aHoleBeforeSkippedRelSeqsIsGivenUpToo() {
+        val buf = InOrderBuffer(gapSkipMs = 5_000)
+        buf.setBaseline(4, 0)
+        buf.skip(SkipRange(5, 7), 100) // 4 is missing, and there is nothing to hold
+        buf.poll(5_099)
+        assertEquals(4, buf.nextExpected)
+        buf.poll(5_100)
+        assertEquals(12, buf.nextExpected)
+        assertEquals(1, buf.accept(12, b(12), 6_000).second.size, "no second wait")
+    }
+
+    @Test
+    fun skipRangesThatCoverEverythingDoNotHang() {
+        val buf = InOrderBuffer()
+        for (i in 0 until 4) buf.skip(SkipRange(i * 0x4000, 0x4000), 0)
+        buf.setBaseline(1, 0)
+        assertNotNull(buf.nextExpected)
+    }
+
+    @Test
     fun rttEstimatorRto() {
         val r = RttEstimator()
         assertEquals(300, r.rtoMs, "initial RTO before any sample")

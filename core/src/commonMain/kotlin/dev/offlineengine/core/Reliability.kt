@@ -60,6 +60,7 @@ public class RetransmitQueue(
 
     public val inFlightCount: Int get() = inFlight.size
     public val backlogCount: Int get() = backlog.size
+    public val isEmpty: Boolean get() = inFlight.isEmpty() && backlog.isEmpty()
 
     /** Result of [poll]: frames to put on the link now, and frames abandoned. */
     public data class Poll(val send: List<ByteArray>, val abandoned: List<Key>)
@@ -159,8 +160,13 @@ public class InOrderBuffer(
     private var expected = -1 // no baseline yet
     private var settleUntilMs = Long.MAX_VALUE
     private var reference = -1 // first relSeq seen while settling, to order the others around it
-    private var gapSinceMs = -1L // when the current hole (expected missing, later frames held) appeared
+    private var gapSinceMs = -1L // when the current hole (expected missing, later ones held or skipped) appeared
     private val held = HashMap<Int, ByteArray>()
+    private val voids = ArrayList<SkipRange>() // relSeqs that will never arrive (REL_SKIP)
+
+    /** relSeqs after [nextExpected] that this buffer no longer waits for: held here, or known never to arrive. */
+    public fun settledAhead(): Set<Int> = held.keys + voids.flatMap { r -> (0 until r.count).map { (r.first + it) and 0xFFFF } }
+        .filter { expected < 0 || ((it - expected) and 0xFFFF) < 0x8000 }
 
     /** Number of holes skipped (§5 gap skip). */
     public var skipped: Int = 0
@@ -175,6 +181,18 @@ public class InOrderBuffer(
         held.keys.removeAll { ((it - expected) and 0xFFFF) >= 0x8000 }
         gapSinceMs = -1
         return drainRun(nowMs)
+    }
+
+    /**
+     * The relSeqs in [r] will never arrive (§5): stop waiting for them. Frames already held are
+     * still delivered. Returns the ranges that really were missing, and what became deliverable.
+     */
+    public fun skip(r: SkipRange, nowMs: Long): Pair<List<SkipRange>, List<ByteArray>> {
+        val missing = (0 until r.count).map { (r.first + it) and 0xFFFF }
+            .filter { !held.containsKey(it) && (expected < 0 || ((it - expected) and 0xFFFF) < 0x8000) }
+        if (missing.isEmpty()) return emptyList<SkipRange>() to emptyList()
+        voids += r
+        return ranges(missing) to if (expected < 0) emptyList() else drainRun(nowMs)
     }
 
     public enum class Status { DELIVERED_OR_HELD, DUPLICATE, TOO_FAR_AHEAD }
@@ -215,15 +233,14 @@ public class InOrderBuffer(
 
     /** Ends a settle time or skips a stale hole when due; returns what became deliverable. Call regularly. */
     public fun poll(nowMs: Long): List<ByteArray> {
-        if (held.isEmpty()) return emptyList()
         if (expected < 0) {
-            if (nowMs < settleUntilMs) return emptyList()
+            if (held.isEmpty() || nowMs < settleUntilMs) return emptyList()
             // Lowest relSeq held, comparing around the first one seen (handles wraparound).
             expected = held.keys.minBy { k -> ((k - reference + 0x8000) and 0xFFFF) }
             return drainRun(nowMs)
         }
         if (gapSinceMs >= 0 && nowMs - gapSinceMs >= gapSkipMs) {
-            expected = held.keys.minBy { k -> ((k - expected) and 0xFFFF) }
+            expected = (held.keys + voids.map { it.first }).minBy { k -> ((k - expected) and 0xFFFF) }
             skipped++
             gapSinceMs = -1
             return drainRun(nowMs)
@@ -233,16 +250,29 @@ public class InOrderBuffer(
 
     private fun drainRun(nowMs: Long): List<ByteArray> {
         val out = ArrayList<ByteArray>()
-        while (true) {
-            val next = held.remove(expected) ?: break
-            out += next
+        val before = expected
+        for (i in 0 until 0x8000) { // bounded: wrong skip ranges could cover every relSeq
+            val next = held.remove(expected)
+            if (next != null) out += next else if (voids.none { ((expected - it.first) and 0xFFFF) < it.count }) break
             expected = (expected + 1) and 0xFFFF
         }
+        voids.removeAll { ((expected - it.first) and 0xFFFF).let { d -> d >= it.count && d < 0x8000 } }
         gapSinceMs = when {
-            held.isEmpty() -> -1
-            gapSinceMs < 0 || out.isNotEmpty() -> nowMs
+            held.isEmpty() && voids.isEmpty() -> -1
+            gapSinceMs < 0 || expected != before -> nowMs
             else -> gapSinceMs
         }
         return out
     }
+}
+
+/** Packs consecutive relSeqs (modulo 2^16, in order) into ranges, short enough to compare modulo 2^16. */
+internal fun ranges(relSeqs: List<Int>): List<SkipRange> {
+    val out = ArrayList<SkipRange>()
+    for (r in relSeqs) {
+        val last = out.lastOrNull()
+        if (last != null && last.count < Control.MAX_SKIP_COUNT && (last.first + last.count) and 0xFFFF == r) out[out.lastIndex] = last.copy(count = last.count + 1)
+        else out += SkipRange(r, 1)
+    }
+    return out
 }

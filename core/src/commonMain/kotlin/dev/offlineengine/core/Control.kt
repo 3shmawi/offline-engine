@@ -19,17 +19,29 @@ public data class Roster(val members: List<Member>, val successors: List<Int>)
 
 public data class AckEntry(val sender: Int, val seq: Long)
 
+/** [count] (1 to 16,384) relSeqs starting at [first], modulo 2^16. */
+public data class SkipRange(val first: Int, val count: Int)
+
 /** Control messages on channel 0 (wire protocol §6). */
 public sealed class Control {
-    /** [previousMemberId] non-null = rejoin after a host change (capabilities bit 15, §6.2). */
+    /**
+     * [previousMemberId] non-null = rejoin (capabilities bit 15, §6.2).
+     * [hostMembers] non-null = a host offers to join with its members (bit 14, §6.3); needs [previousMemberId].
+     */
     public class JoinReq(
         public val nonce: ByteArray,
         public val name: String,
         public val platform: Platform,
         capabilities: Int,
         public val previousMemberId: Int? = null,
+        public val hostMembers: Int? = null,
     ) : Control() {
-        public val capabilities: Int = if (previousMemberId != null) capabilities or CAP_REJOIN else capabilities and CAP_REJOIN.inv()
+        init {
+            require(hostMembers == null || previousMemberId != null) { "a host offer carries the host's memberId" }
+        }
+
+        public val capabilities: Int = (capabilities and (CAP_REJOIN or CAP_HOST).inv()) or
+            (if (previousMemberId != null) CAP_REJOIN else 0) or (if (hostMembers != null) CAP_HOST else 0)
     }
     public class JoinAck(public val nonce: ByteArray, public val memberId: Int, public val hostId: Int, public val hostMicros: Long, public val roster: Roster) : Control()
     public class JoinReject(public val nonce: ByteArray, public val reason: Int) : Control()
@@ -39,6 +51,9 @@ public sealed class Control {
     public data class Pong(val pingId: Long, val echoedMicros: Long) : Control()
     public data class Ack(val entries: List<AckEntry>) : Control()
     public data class HostHandover(val newHostId: Int, val rosterVersion: Long) : Control()
+
+    /** These relSeqs of [sender] will never arrive (§5): don't wait for them. */
+    public data class RelSkip(val sender: Int, val ranges: List<SkipRange>) : Control()
 
     public companion object {
         public const val JOIN_REQ: Int = 1
@@ -50,8 +65,12 @@ public sealed class Control {
         public const val PONG: Int = 7
         public const val ACK: Int = 8
         public const val HOST_HANDOVER: Int = 9
+        public const val REL_SKIP: Int = 10
         public const val MAX_ACK_ENTRIES: Int = 32
+        public const val MAX_SKIP_RANGES: Int = 100
+        public const val MAX_SKIP_COUNT: Int = 0x4000
         public const val CAP_REJOIN: Int = 0x8000
+        public const val CAP_HOST: Int = 0x4000
 
         public const val REJECT_FULL: Int = 1
         public const val REJECT_VERSION: Int = 2
@@ -63,6 +82,7 @@ public sealed class Control {
                 is JoinReq -> {
                     w.u8(JOIN_REQ).nonce(m.nonce).str(m.name).u8(m.platform.code).u16(m.capabilities)
                     m.previousMemberId?.let { w.u16(it) }
+                    m.hostMembers?.let { w.u8(it) }
                 }
                 is JoinAck -> w.u8(JOIN_ACK).nonce(m.nonce).u16(m.memberId).u16(m.hostId).u64(m.hostMicros).roster(m.roster)
                 is JoinReject -> w.u8(JOIN_REJECT).nonce(m.nonce).u8(m.reason)
@@ -76,6 +96,11 @@ public sealed class Control {
                     m.entries.forEach { w.u16(it.sender).u32(it.seq) }
                 }
                 is HostHandover -> w.u8(HOST_HANDOVER).u16(m.newHostId).u32(m.rosterVersion)
+                is RelSkip -> {
+                    require(m.ranges.size <= MAX_SKIP_RANGES) { "at most $MAX_SKIP_RANGES skip ranges" }
+                    w.u8(REL_SKIP).u16(m.sender).u8(m.ranges.size)
+                    m.ranges.forEach { w.u16(it.first).u16(it.count) }
+                }
             }
             return w.bytes()
         }
@@ -89,7 +114,8 @@ public sealed class Control {
                     val name = r.str()
                     val platform = Platform.of(r.u8())
                     val caps = r.u16()
-                    JoinReq(nonce, name, platform, caps, if (caps and CAP_REJOIN != 0) r.u16() else null)
+                    if (caps and CAP_HOST != 0 && caps and CAP_REJOIN == 0) throw MalformedException("host offer without a memberId")
+                    JoinReq(nonce, name, platform, caps, if (caps and CAP_REJOIN != 0) r.u16() else null, if (caps and CAP_HOST != 0) r.u8() else null)
                 }
                 JOIN_ACK -> JoinAck(r.take(16), r.u16(), r.u16(), r.u64(), r.roster())
                 JOIN_REJECT -> JoinReject(r.take(16), r.u8())
@@ -103,6 +129,14 @@ public sealed class Control {
                     Ack(List(n) { AckEntry(r.u16(), r.u32()) })
                 }
                 HOST_HANDOVER -> HostHandover(r.u16(), r.u32())
+                REL_SKIP -> {
+                    val sender = r.u16()
+                    val n = r.u8()
+                    if (n > MAX_SKIP_RANGES) throw MalformedException("too many skip ranges")
+                    val ranges = List(n) { SkipRange(r.u16(), r.u16()) }
+                    if (ranges.any { it.count !in 1..MAX_SKIP_COUNT }) throw MalformedException("bad skip range")
+                    RelSkip(sender, ranges)
+                }
                 else -> null
             }
         }
