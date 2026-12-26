@@ -175,6 +175,33 @@ jobs:
           python3 -m pip install --quiet pytest==8.4.2
           python3 -m pytest -q voice/tests
 
+  flutter:
+    name: Flutter packages (API, fake engine, example)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Same version as flutter-project-kit, checked by commit because a tag can move.
+      - name: Get Flutter 3.47.8
+        run: |
+          git clone --quiet --depth 1 --branch 3.47.8 https://github.com/flutter/flutter "$RUNNER_TEMP/flutter"
+          test "$(git -C "$RUNNER_TEMP/flutter" rev-parse HEAD)" = 737ba8f885dc774b53b442759999a312c9461e4e
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - name: Format, analyze, test, at least 80 % coverage
+        run: |
+          for p in offline_engine offline_voice example; do
+            echo "== $p"
+            (
+              cd "flutter/$p"
+              flutter pub get
+              dart format --output none --set-exit-if-changed .
+              dart analyze --fatal-infos .
+              flutter test --coverage
+              awk -F: '/^LF/ {all += $2} /^LH/ {hit += $2} END {printf "coverage %.0f %%\n", 100 * hit / all; exit hit < 0.8 * all}' coverage/lcov.info
+            )
+          done
+
   harness:
     name: Harness and protocol reference tests
     runs-on: ubuntu-latest

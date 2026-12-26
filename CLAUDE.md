@@ -13,6 +13,9 @@ Read this file before changing anything. The architecture of record is `docs/ass
   - Only work that needs no phone until G1–G3 pass: the C voice library (`voice/`), its packet format, and the ride simulator that runs it.
   - Microphone, speaker and headset code, and the final settings per link, wait for evidence.
   - Simulator results are not evidence.
+- **Stage 4 (Flutter SDK): started 2026-12-25 on `stage/4-flutter-sdk`, by owner decision (ADR 0006).**
+  - Only the Dart API, a fake engine and an example app until G1–G4 pass. The API waits for the owner's review.
+  - Bindings to the real engine wait for the link choice and the audio code.
 
 ## Non-negotiable rules
 
