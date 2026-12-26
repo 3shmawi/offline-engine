@@ -150,7 +150,7 @@ Payload: `u8 type ‖ body`. Strings are `u8 length ‖ UTF-8`.
    - JOIN_REJECT.
 4. The host then sends a ROSTER to everyone.
 5. A successful AEAD decrypt of JOIN_ACK proves the host knows `roomKey`. A successful decrypt of JOIN_REQ proves the member does.
-6. The member resends JOIN_REQ (new nonce, new random `seq`) at 1 s, 3 s and 7 s after the first attempt. If nothing has been accepted by 11 s, it reports `joinTimeout`. It accepts a JOIN_ACK/JOIN_REJECT that echoes **any** nonce it sent.
+6. The member resends JOIN_REQ (new nonce, new random `seq`) at 1 s, 3 s and 7 s after the first attempt. If nothing has been accepted by 11 s, it reports `joinTimeout`. It accepts a JOIN_ACK/JOIN_REJECT that echoes **any** nonce it sent. A member that looks for its room again (§6.2) reports neither a timeout nor a rejection: it closes the link and keeps searching.
 7. The host remembers which memberId it gave to each **link**. A repeated JOIN_REQ on the same link (its JOIN_ACK was lost) gets the same memberId, not a new one.
 8. **Known limit:** JOIN_REQ has no replay protection (random `seq`, `joinKey`). An eavesdropper who replays a captured JOIN_REQ on a new link takes a roster slot until that link times out, but can't read anything: JOIN_ACK and all later traffic need `roomKey`. A replayed host offer can't make a host step down (§6.3).
 

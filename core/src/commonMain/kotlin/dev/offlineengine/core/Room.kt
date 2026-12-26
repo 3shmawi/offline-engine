@@ -559,6 +559,10 @@ public class Room(
             is JoinClient.State.Joined -> joined(l, st, nowMs)
             is JoinClient.State.Rejected -> {
                 diag("join_rejected", "reason=${st.reason}")
+                if (state == RoomState.RECONNECTING) { // a member never gives up: search on, and take over when its turn comes
+                    dropLink(l.id, nowMs)
+                    return
+                }
                 shutdown()
                 setState(RoomState.REJECTED)
             }

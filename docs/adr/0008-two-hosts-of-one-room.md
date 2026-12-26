@@ -1,6 +1,6 @@
 # ADR 0008 — Two hosts of one room become one again
 
-- **Status:** Proposed; for the owner's review
+- **Status:** Accepted by the owner, 2026-12-26
 - **Date:** 2026-12-25
 
 ## Context
@@ -55,6 +55,7 @@ Simulation only. It is not evidence for a gate (`CLAUDE.md` rule 2). It finds an
 - The simulator also found older faults, fixed here:
   - Messages that a phone sent in its last seconds of contact were lost if it stayed away for longer than 10 s.
   - UnACKed messages were sent again and then thrown away as old. That hit messages that the host still held for a member that dropped out and came back, and messages that a member had just sent when its host died and it became the next host.
+- **Added on 2026-12-26:** one phone could still be thrown out. A member that was looking for its room met another group's host, which had never seen it and was full. That ended the room for it. Now it keeps looking (`RoomSplitTest`).
 
 ## Limits that remain
 
